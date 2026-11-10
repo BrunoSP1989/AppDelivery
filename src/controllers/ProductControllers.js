@@ -159,3 +159,64 @@ exports.updateProductPhoto = async (req, res) => {
     });
   }
 };
+exports.updateSingleStockAndPrice = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { id } = req.params; // ID do objeto MongoDB vindo da URL (ex: /produtos/60d5ec49f1b2c867.../estoque)
+    const { precoCusto, precoVenda, estoque } = req.body;
+
+    if (!id) {
+      return res.status(400).json({ message: 'ID do produto é obrigatório.' });
+    }
+
+    // Monta o objeto de atualização apenas com os campos enviados
+    const updateFields = {};
+    if (precoCusto !== undefined) updateFields.precoCusto = roundToTwoDecimals(precoCusto);
+    if (precoVenda !== undefined) updateFields.precoVenda = roundToTwoDecimals(precoVenda);
+    if (estoque !== undefined) updateFields.estoque = roundToTwoDecimals(estoque);
+
+    if (Object.keys(updateFields).length === 0) {
+      return res.status(400).json({
+        message: 'Nenhum campo válido (precoCusto, precoVenda ou estoque) foi enviado para atualização.'
+      });
+    }
+
+    // Busca pelo _id do objeto e garante que pertence à loja logada
+    const produtoAtualizado = await Product.findOneAndUpdate(
+      {
+        _id: id,
+        storeId
+      },
+      {
+        $set: updateFields
+      },
+      { new: true } // Retorna o documento já atualizado
+    );
+
+    if (!produtoAtualizado) {
+      return res.status(404).json({
+        message: 'Produto não encontrado para esta loja.'
+      });
+    }
+
+    return res.status(200).json({
+      message: 'Estoque e/ou preço atualizados com sucesso.',
+      produto: produtoAtualizado
+    });
+
+  } catch (error) {
+    console.error('Erro ao atualizar estoque e preço do produto:', error);
+
+    // Tratamento para caso o ID enviado não seja um ObjectId válido do MongoDB
+    if (error.name === 'CastError' && error.kind === 'ObjectId') {
+      return res.status(400).json({
+        message: 'O formato do ID do produto é inválido.'
+      });
+    }
+
+    return res.status(500).json({
+      message: 'Erro interno ao atualizar o produto.',
+      error: error.message
+    });
+  }
+};

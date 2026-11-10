@@ -9,4 +9,7 @@ router.post('/create-product', authMiddleware, ProductController.createProduct);
 router.get('/:slug/products', ProductController.getProductsByStore);
 // Rota para gravar o link da foto
 router.patch('/photo', authMiddleware, ProductController.updateProductPhoto);
+// Rota para atualizar estoque e preço de um produto específico
+router.patch('/:id/update-stock-price', authMiddleware, ProductController.updateSingleStockAndPrice);
+
 module.exports = router;
