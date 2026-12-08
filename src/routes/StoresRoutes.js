@@ -5,7 +5,7 @@ const { authMiddleware, authMiddlewareAdmin } = require('../middlewares/authMidd
 
 
 // Rota para criar a loja
-router.post('/register', authMiddlewareAdmin, StoreController.registerStore);
+router.post('/store/register', authMiddlewareAdmin, StoreController.registerStore);
 // Rota para atualizar a senha do usuário
 router.patch('/store/update-password', authMiddleware, StoreController.updatePasswordStoreById);
 //Rota para obter informações da loja pelo ID

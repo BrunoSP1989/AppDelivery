@@ -81,7 +81,7 @@ exports.getProductsByStore = async (req, res) => {
     if (!slug) {
       return res.status(400).json({ message: 'Slug da loja não informado.' });
     }
-    const store = await Stores.findOne({ slug }).lean();
+    const store = await Stores.findOne({ slug });
     if (!store) {
       return res.status(404).json({ message: 'Loja não encontrada ou inativa.' });
     }
@@ -96,7 +96,7 @@ exports.getProductsByStore = async (req, res) => {
     };
 
     const query = {
-      store: store.id,
+      storeId: store._id,
       active: true,
     };
     if (search) {
@@ -206,8 +206,6 @@ exports.updateSingleStockAndPrice = async (req, res) => {
 
   } catch (error) {
     console.error('Erro ao atualizar estoque e preço do produto:', error);
-
-    // Tratamento para caso o ID enviado não seja um ObjectId válido do MongoDB
     if (error.name === 'CastError' && error.kind === 'ObjectId') {
       return res.status(400).json({
         message: 'O formato do ID do produto é inválido.'

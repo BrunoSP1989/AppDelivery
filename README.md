@@ -216,7 +216,7 @@ Retorna os dados da loja autenticada, excluindo `password` e `passwordSync`.
 
 ### 2. Gestão de lojas
 
-#### POST /register
+#### POST /store/register
 Cria uma nova loja. Requer autenticação de administrador.
 
 Body:
