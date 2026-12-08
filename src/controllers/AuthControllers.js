@@ -10,7 +10,12 @@ const JWT_REFRESHSECRET = process.env.JWT_REFRESHSECRET
 const isProd = process.env.NODE_ENV === 'production';
 
 const setAuthCookies = (res, token, refreshToken) => {
-    const base = { httpOnly: true, secure: isProd, sameSite: 'lax', path: '/' };
+    const base = {
+        httpOnly: true,
+        secure: isProd,
+        sameSite: 'lax',
+        path: '/'
+    };
     res.cookie('access_token', token, { ...base, maxAge: 30 * 60 * 1000 });
     if (refreshToken) {
         res.cookie('refresh_token', refreshToken, { ...base, maxAge: 7 * 24 * 60 * 60 * 1000 });
@@ -20,6 +25,10 @@ const setAuthCookies = (res, token, refreshToken) => {
 exports.login = async (req, res) => {
     try {
         const { email, password } = req.body;
+
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({ message: 'E-mail e senha são obrigatórios' });
+        }
 
         const store = await Stores.findOne({ email });
         if (!store) {
