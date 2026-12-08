@@ -21,6 +21,8 @@ Este projeto permite que:
 - bcryptjs
 - dotenv
 - AWS SDK v3 para S3
+- cookie-parser
+- cors
 - mongoose-paginate-v2
 - nodemon (desenvolvimento)
 
@@ -34,6 +36,7 @@ Este projeto permite que:
 │   ├── controllers/
 │   │   ├── AdminControllers.js
 │   │   ├── AuthControllers.js
+│   │   ├── MotoBoysControllers.js
 │   │   ├── OrdersControllers.js
 │   │   ├── ProductControllers.js
 │   │   ├── StoreControllers.js
@@ -42,6 +45,7 @@ Este projeto permite que:
 │   │   └── authMiddleware.js
 │   ├── models/
 │   │   ├── Admin.js
+│   │   ├── MotoBoys.js
 │   │   ├── Orders.js
 │   │   ├── Products.js
 │   │   ├── RefreshToken.js
@@ -49,6 +53,7 @@ Este projeto permite que:
 │   └── routes/
 │       ├── AdminRoutes.js
 │       ├── AuthRoutes.js
+│       ├── MotoBoysRoutes.js
 │       ├── OrdersRoutes.js
 │       ├── ProductsRoutes.js
 │       ├── StoresRoutes.js
@@ -76,6 +81,8 @@ Crie um arquivo `.env` na raiz do projeto com o seguinte conteúdo:
 ```env
 MONGO_URI=mongodb://127.0.0.1:27017/delivery
 PORT=3000
+NODE_ENV=development
+FRONTEND_URL=http://localhost:3001
 JWT_SECRET=sua_chave_secreta
 JWT_REFRESHSECRET=sua_chave_refresh
 AWS_REGION=sa-east-1
@@ -126,6 +133,9 @@ O token deve ser enviado no header:
 Authorization: Bearer <jwt>
 ```
 
+O sistema também aceita os cookies `access_token` e `refresh_token`. O acesso pode ser enviado como cookie HTTP-only ou como Bearer token no header.
+Cookies são emitidos pelas autenticações por e-mail e pelas renovações de token; em produção, `secure` e `sameSite=lax` são aplicados conforme `NODE_ENV`.
+
 ## Fluxos principais
 
 ### 1. Login e autenticação
@@ -146,8 +156,6 @@ Resposta:
 
 ```json
 {
-  "token": "jwt_access_token",
-  "refreshToken": "jwt_refresh_token",
   "store": {
     "id": "64b8...",
     "email": "loja@exemplo.com",
@@ -155,6 +163,8 @@ Resposta:
   }
 }
 ```
+
+Além do objeto `store`, o login grava `access_token` e `refresh_token` como cookies HTTP-only.
 
 #### POST /login-cnpj
 Autentica a loja utilizando CNPJ e senha.
@@ -166,8 +176,10 @@ Autentica a loja utilizando CNPJ e senha.
 }
 ```
 
+Esta variante retorna `token` e `refreshToken` no corpo da resposta.
+
 #### POST /refresh-token
-Renova o access token da loja usando o refresh token.
+Renova o access token da loja usando o refresh token do body ou do cookie `refresh_token`.
 
 ```json
 {
@@ -177,6 +189,8 @@ Renova o access token da loja usando o refresh token.
 
 #### POST /login-admin
 Autentica um administrador.
+
+O login também grava os cookies `access_token` e `refresh_token`.
 
 #### POST /register-admin
 Cria um administrador.
@@ -191,6 +205,12 @@ Cria um administrador.
 
 #### POST /refresh-token-admin
 Renova o access token do administrador.
+
+#### POST /logout
+Remove os cookies de autenticação e invalida o refresh token informado no body ou no cookie `refresh_token`.
+
+#### GET /me
+Retorna os dados da loja autenticada, excluindo `password` e `passwordSync`.
 
 ---
 
@@ -210,6 +230,8 @@ Body:
   "address": "Rua A, 123",
   "password": "123456",
   "slug": "minha-loja",
+  "abertura": "08:00",
+  "fechamento": "22:00",
   "role": "manager"
 }
 ```
@@ -285,12 +307,12 @@ Resposta resumida:
 ```
 
 #### GET /:slug/products
-Retorna os produtos de uma loja por slug, com paginação.
+Retorna os produtos ativos de uma loja por slug, com paginação e busca opcional por descrição.
 
 Exemplo:
 
 ```http
-GET /minha-loja/products?page=1&limit=10
+GET /minha-loja/products?page=1&limit=10&search=coca
 ```
 
 #### PATCH /photo
@@ -300,6 +322,19 @@ Atualiza a foto de um produto específico da loja autenticada.
 {
   "idProduto": "P001",
   "fotoUrl": "https://bucket.s3.amazonaws.com/produtos/123/P001-1720000000000.jpg"
+}
+```
+
+#### PATCH /:id/update-stock-price
+Atualiza individualmente custo, preço de venda e/ou estoque de um produto da loja autenticada.
+
+Body (todos os campos são opcionais, mas ao menos um deve ser informado):
+
+```json
+{
+  "precoCusto": 4.90,
+  "precoVenda": 8.50,
+  "estoque": 30
 }
 ```
 
@@ -337,19 +372,54 @@ Body:
 
 > Ao criar o pedido, o sistema valida a existência dos produtos, recalcula o valor total, reduz o estoque e cria o registro do pedido.
 
+Valores aceitos em `PaymentMethod`: `DINHEIRO`, `CARTAO_CREDITO`, `CARTAO_DEBITO`, `TICKET` e `PIX`.
+
 #### GET /get-orders/
-Retorna os pedidos da loja autenticada, paginados.
+Retorna os pedidos da loja autenticada, paginados. Aceita filtro opcional por `status`.
 
 Exemplo:
 
 ```http
-GET /get-orders/?page=1&limit=10
+GET /get-orders/?page=1&limit=10&status=PENDENTE
 Authorization: Bearer <jwt>
+```
+
+Os status disponíveis são `PENDENTE`, `EM ROTA`, `ENTREGUE` e `CANCELADO`. O limite máximo de itens por página é 100.
+
+#### PATCH /orders/:orderId/motoboy
+Vincula um motoboy ativo ao pedido e altera automaticamente o status de `PENDENTE` para `EM ROTA`.
+
+```json
+{
+  "motoboyId": "64b8..."
+}
 ```
 
 ---
 
-### 5. Upload de imagens para S3
+### 5. Gestão de motoboys
+
+#### POST /store/register-motoboy
+Cadastra um motoboy vinculado à loja autenticada.
+
+Body:
+
+```json
+{
+  "name": "Carlos Entregador",
+  "commission": 5.50
+}
+```
+
+#### GET /:slug/motoboys
+Lista os motoboys da loja informada pela slug.
+
+#### GET /:slug/motoboys-commission
+Gera um relatório agregado de pedidos por motoboy e o total de comissões a receber.
+
+---
+
+### 6. Upload de imagens para S3
 
 #### POST /upload/presigned-url
 Gera uma URL temporária para upload direto de imagem no S3, permitindo que o cliente envie a imagem sem expor credenciais da AWS.
@@ -394,6 +464,8 @@ Campos:
 - passwordSync
 - active
 - slug
+- abertura
+- fechamento
 - role
 
 ### Product
@@ -420,6 +492,17 @@ Campos:
 - total
 - status
 - data
+- motoboyId
+
+### MotoBoys
+Campos:
+
+- storeId
+- name
+- commission
+- active
+- createdAt
+- updatedAt
 
 ### Admin
 Campos:
@@ -433,6 +516,9 @@ Campos:
 - O sistema utiliza `bulkWrite` para lotes de produtos, o que melhora a eficiência de cadastro e atualização em massa.
 - As lojas e produtos possuem relacionamento por `storeId` e `idProduto`.
 - O status da loja é controlado pelo campo `active`.
+- A autenticação suporta cookie HTTP-only e Bearer token; os refresh tokens ficam registrados no MongoDB.
+- Pedidos podem ser vinculados a motoboys ativos da mesma loja e receber comissão por entrega.
+- O despacho muda o pedido de `PENDENTE` para `EM ROTA` e a comissão unitária pode ser consultada no relatório agregado.
 - Os pedidos publicos podem ser criados independemente de autenticação da loja, desde que a loja exista e os produtos sejam válidos.
 - Os arquivos de imagem são armazenados no S3 e o link público é salvo no MongoDB junto ao produto.
 
