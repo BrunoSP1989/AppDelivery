@@ -68,6 +68,10 @@ exports.loginAdmin = async (req, res) => {
     try {
         const { email, password } = req.body;
 
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({ message: 'E-mail e senha são obrigatórios' });
+        }
+
         const admin = await Admin.findOne({ email });
         if (!admin) {
             return res.status(401).json({ message: 'E-mail ou senha inválidos' });
@@ -172,6 +176,10 @@ exports.refreshTokenAdmin = async (req, res) => {
 exports.loginWithCnpj = async (req, res) => {
     try {
         const { cnpj, password } = req.body;
+
+        if (typeof cnpj !== 'string' || typeof password !== 'string' || !cnpj || !password) {
+            return res.status(400).json({ message: 'CNPJ e senha são obrigatórios' });
+        }
 
         const store = await Stores.findOne({ cnpj });
         if (!store) {
