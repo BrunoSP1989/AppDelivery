@@ -44,6 +44,10 @@ const storeSchema = new mongoose.Schema({
   fechamento: {
     type: String
   },
+  logoStoreUrl: {
+    type: String,
+    default: null
+  },
   role: {
     type: String,
     enum: ['manager', 'admin'],

@@ -10,7 +10,7 @@ Este projeto permite que:
 - administradores gerenciem lojas e acessos
 - gestores cadastrem e consultem produtos da sua loja
 - clientes criem pedidos vinculados a uma loja específica
-- imagens de produtos sejam enviadas com presigned URL no Amazon S3
+- imagens de produtos e a logo da loja sejam enviadas com presigned URL no Amazon S3
 
 ## Stack tecnológica
 
@@ -239,7 +239,7 @@ Body:
 A resposta retorna o identificador da loja, dados principais e uma senha temporária gerada para uso de sincronização.
 
 #### GET /store/:slug
-Busca uma loja pela slug.
+Busca uma loja pela slug. A resposta inclui `logoStoreUrl` (ou `null` quando a loja ainda não tem logo).
 
 #### POST /store/update-password
 Atualiza a senha da loja autenticada.
@@ -257,6 +257,29 @@ Atualiza o status da loja (`active`), ativando ou inativando a loja autenticada.
 ```json
 {
   "active": true
+}
+```
+
+#### PATCH /store/logo
+Grava o link da logo da loja autenticada. Use a `fileUrl` retornada por `POST /upload/presigned-url-logo`, depois que a imagem já tiver sido enviada ao S3.
+
+```json
+{
+  "logoStoreUrl": "https://bucket.s3.sa-east-1.amazonaws.com/lojas/123/logo-1720000000000.png"
+}
+```
+
+Resposta:
+
+```json
+{
+  "message": "Logo da loja atualizada com sucesso!",
+  "store": {
+    "id": "64a2a7d8b7d9e1f1f1f1f1f1",
+    "fantasia": "Minha Loja",
+    "slug": "minha-loja",
+    "logoStoreUrl": "https://bucket.s3.sa-east-1.amazonaws.com/lojas/123/logo-1720000000000.png"
+  }
 }
 ```
 
@@ -448,6 +471,36 @@ Tipos permitidos:
 - image/png
 - image/webp
 
+#### POST /upload/presigned-url-logo
+Gera uma URL temporária (válida por 10 minutos) para upload direto da logo da loja autenticada no S3. A loja é identificada pelo token JWT, então não é preciso enviar o ID dela.
+
+Body:
+
+```json
+{
+  "fileType": "image/png"
+}
+```
+
+Resposta:
+
+```json
+{
+  "uploadUrl": "https://...",
+  "fileUrl": "https://bucket.s3.sa-east-1.amazonaws.com/lojas/123/logo-123456789.png"
+}
+```
+
+Os tipos permitidos são os mesmos do upload de produtos (JPEG, PNG e WEBP).
+
+Fluxo completo para trocar a logo:
+
+1. Chame `POST /upload/presigned-url-logo` com o `fileType` da imagem.
+2. Envie a imagem com `PUT` para a `uploadUrl`, usando o mesmo `Content-Type` informado no passo 1.
+3. Chame `PATCH /store/logo` com a `fileUrl` em `logoStoreUrl`.
+
+Cada upload cria um arquivo novo no S3. A logo anterior não é apagada.
+
 ---
 
 ## Modelos principais
@@ -466,6 +519,7 @@ Campos:
 - slug
 - abertura
 - fechamento
+- logoStoreUrl
 - role
 
 ### Product

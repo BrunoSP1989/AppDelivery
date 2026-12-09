@@ -79,7 +79,8 @@ exports.getStoreBySlug = async (req, res) => {
         active: store.active,
         abertura: store.abertura,
         fechamento: store.fechamento,
-        slug: store.slug
+        slug: store.slug,
+        logoStoreUrl: store.logoStoreUrl || null
       }
     });
   } catch (error) {
@@ -141,5 +142,44 @@ exports.updateStatusStore = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json({ message: 'Erro interno ao atualizar o status da loja.' });
+  }
+};
+
+exports.updateStoreLogo = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { logoStoreUrl } = req.body;
+
+    if (!logoStoreUrl) {
+      return res.status(400).json({
+        message: 'logoStoreUrl é obrigatório.'
+      });
+    }
+
+    const updatedStore = await Store.findByIdAndUpdate(
+      storeId,
+      { $set: { logoStoreUrl } },
+      { new: true }
+    );
+
+    if (!updatedStore) {
+      return res.status(404).json({ message: 'Loja não encontrada.' });
+    }
+
+    return res.status(200).json({
+      message: 'Logo da loja atualizada com sucesso!',
+      store: {
+        id: updatedStore._id,
+        fantasia: updatedStore.fantasia,
+        slug: updatedStore.slug,
+        logoStoreUrl: updatedStore.logoStoreUrl
+      }
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar logo da loja:', error);
+    return res.status(500).json({
+      message: 'Erro interno ao atualizar a logo da loja.',
+      error: error.message
+    });
   }
 };
