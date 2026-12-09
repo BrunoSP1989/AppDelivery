@@ -162,14 +162,13 @@ exports.updateProductPhoto = async (req, res) => {
 exports.updateSingleStockAndPrice = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { id } = req.params; // ID do objeto MongoDB vindo da URL (ex: /produtos/60d5ec49f1b2c867.../estoque)
+    const { id } = req.params;
     const { precoCusto, precoVenda, estoque } = req.body;
 
     if (!id) {
       return res.status(400).json({ message: 'ID do produto é obrigatório.' });
     }
 
-    // Monta o objeto de atualização apenas com os campos enviados
     const updateFields = {};
     if (precoCusto !== undefined) updateFields.precoCusto = roundToTwoDecimals(precoCusto);
     if (precoVenda !== undefined) updateFields.precoVenda = roundToTwoDecimals(precoVenda);
@@ -181,7 +180,6 @@ exports.updateSingleStockAndPrice = async (req, res) => {
       });
     }
 
-    // Busca pelo _id do objeto e garante que pertence à loja logada
     const produtoAtualizado = await Product.findOneAndUpdate(
       {
         _id: id,
@@ -190,7 +188,7 @@ exports.updateSingleStockAndPrice = async (req, res) => {
       {
         $set: updateFields
       },
-      { new: true } // Retorna o documento já atualizado
+      { new: true }
     );
 
     if (!produtoAtualizado) {
