@@ -219,3 +219,58 @@ exports.assignMotoBoyToOrder = async (req, res) => {
         });
     }
 };
+// Converte 'AAAA-MM-DD' no início desse dia no horário de Brasília (UTC-3)
+function parseDataBrasil(valor) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;
+    const data = new Date(`${valor}T00:00:00-03:00`);
+    return Number.isNaN(data.getTime()) ? null : data;
+}
+
+exports.getPaymentMethodsReport = async (req, res) => {
+    try {
+        const { id: storeId } = req.user;
+        if (!storeId || !mongoose.Types.ObjectId.isValid(storeId)) {
+            return res.status(400).json({ message: 'ID da loja inválido ou ausente.' });
+        }
+
+        const inicio = parseDataBrasil(req.query.startDate);
+        const fimDia = parseDataBrasil(req.query.endDate);
+        if (!inicio || !fimDia) {
+            return res.status(400).json({ message: 'Informe a data inicial e a final no formato AAAA-MM-DD.' });
+        }
+        if (inicio > fimDia) {
+            return res.status(400).json({ message: 'A data inicial não pode ser maior que a data final.' });
+        }
+
+        // O pedido não tem createdAt: a data de criação vem do próprio _id
+        const fim = new Date(fimDia.getTime() + 24 * 60 * 60 * 1000);
+        const { ObjectId } = mongoose.Types;
+
+        const metodos = await Order.aggregate([
+            {
+                $match: {
+                    storeId: new ObjectId(storeId),
+                    status: { $ne: 'CANCELADO' },
+                    _id: {
+                        $gte: ObjectId.createFromTime(Math.floor(inicio.getTime() / 1000)),
+                        $lt: ObjectId.createFromTime(Math.floor(fim.getTime() / 1000))
+                    }
+                }
+            },
+            { $group: { _id: '$PaymentMethod', pedidos: { $sum: 1 }, total: { $sum: '$total' } } },
+            { $project: { _id: 0, metodo: '$_id', pedidos: 1, total: 1 } },
+            { $sort: { pedidos: -1, total: -1 } }
+        ]);
+
+        const totalPedidos = metodos.reduce((acc, m) => acc + m.pedidos, 0);
+        const totalVendido = metodos.reduce((acc, m) => acc + m.total, 0);
+
+        return res.status(200).json({ metodos, totalPedidos, totalVendido });
+    } catch (error) {
+        console.error('Erro ao gerar relatório de pagamentos:', error);
+        return res.status(500).json({
+            message: 'Erro ao gerar o relatório de formas de pagamento.',
+            error: error.message
+        });
+    }
+};
