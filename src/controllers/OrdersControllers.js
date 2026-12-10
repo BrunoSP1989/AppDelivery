@@ -21,6 +21,9 @@ exports.createPublicOrder = async (req, res) => {
         if (!store) {
             return res.status(404).json({ message: 'Loja não encontrada.' });
         }
+        if (!store.active) {
+            return res.status(403).json({ message: 'A loja está fechada no momento e não está recebendo pedidos.' });
+        }
 
         const idsProdutos = items.map((item) => String(item.idProduto));
         const produtosCadastrados = await Product.find({
