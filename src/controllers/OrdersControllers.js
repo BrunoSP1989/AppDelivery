@@ -149,7 +149,7 @@ exports.getOrdersByStore = async (req, res) => {
             page,
             limit,
             sort: { _id: -1 },
-            select: 'status total createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda data motoboyId',
+            select: 'status total createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId',
             populate: {
                 path: 'motoboyId',
                 select: 'name commission active'
