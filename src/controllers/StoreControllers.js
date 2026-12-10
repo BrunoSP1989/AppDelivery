@@ -3,7 +3,7 @@ const Store = require('../models/Stores');
 
 exports.registerStore = async (req, res) => {
   try {
-    const { email, cnpj, idCliente, fantasia, address, password, slug, abertura, fechamento, role } = req.body;
+    const { email, cnpj, idCliente, fantasia, address, password, slug, abertura, fechamento } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ message: 'E-mail e senha são obrigatórios.' });
@@ -36,7 +36,8 @@ exports.registerStore = async (req, res) => {
       slug,
       abertura,
       fechamento,
-      role: role || 'manager'
+      // Loja é sempre 'manager': o papel 'admin' daria acesso às rotas de administração
+      role: 'manager'
     });
 
     await newStore.save();

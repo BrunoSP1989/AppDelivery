@@ -4,7 +4,7 @@ const Admin = require('../models/Admin');
 
 exports.registerAdmin = async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { email, password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ message: 'E-mail e senha são obrigatórios.' });
@@ -21,7 +21,8 @@ exports.registerAdmin = async (req, res) => {
     const newAdmin = new Admin({
       email,
       password: hashedPassword,
-      role: role || 'admin'
+      // O papel não é escolhido por quem faz a requisição
+      role: 'admin'
     });
 
     await newAdmin.save();

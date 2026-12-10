@@ -7,6 +7,8 @@ const { authMiddleware } = require('../middlewares/authMiddleware');
 router.post('/create-order', OrdersController.createPublicOrder);
 // Rota para obter pedidos por ID da loja
 router.get('/get-orders/',authMiddleware, OrdersController.getOrdersByStore);
+// Rota para marcar pedido como ENTREGUE ou CANCELADO (body: { status })
+router.patch('/orders/:orderId/status', authMiddleware, OrdersController.updateOrderStatus);
 // Relatório: formas de pagamento mais usadas no período (?startDate=AAAA-MM-DD&endDate=AAAA-MM-DD)
 router.get('/reports/payment-methods', authMiddleware, OrdersController.getPaymentMethodsReport);
 

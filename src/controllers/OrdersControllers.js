@@ -25,10 +25,22 @@ exports.createPublicOrder = async (req, res) => {
             return res.status(403).json({ message: 'A loja está fechada no momento e não está recebendo pedidos.' });
         }
 
-        const idsProdutos = items.map((item) => String(item.idProduto));
+        // Junta itens repetidos do mesmo produto em uma única linha
+        const quantidades = new Map();
+        for (const item of items) {
+            const idString = String(item?.idProduto ?? '');
+            const qtdComprada = Number(item?.quantidade);
+            if (!idString || !Number.isFinite(qtdComprada) || qtdComprada <= 0) {
+                return res.status(400).json({
+                    message: `Quantidade inválida para o produto ID ${item?.idProduto}.`
+                });
+            }
+            quantidades.set(idString, (quantidades.get(idString) || 0) + qtdComprada);
+        }
+
         const produtosCadastrados = await Product.find({
-            storeId: store.id,
-            idProduto: { $in: idsProdutos }
+            storeId: store._id,
+            idProduto: { $in: [...quantidades.keys()] }
         });
 
         const mapaProdutos = new Map(
@@ -36,28 +48,19 @@ exports.createPublicOrder = async (req, res) => {
         );
         let calculatedTotal = 0;
         const orderItems = [];
-        const bulkOperations = [];
 
-        for (const item of items) {
-            const idString = String(item.idProduto);
-            const qtdComprada = Number(item.quantidade);
+        for (const [idString, qtdComprada] of quantidades) {
             const produto = mapaProdutos.get(idString);
 
-            if (!produto) {
+            if (!produto || !produto.active) {
                 return res.status(404).json({
-                    message: `Produto não encontrado: ID ${item.idProduto}`
-                });
-            }
-            const qtdValida = Number.isFinite(qtdComprada) && qtdComprada > 0;
-            if (!qtdValida) {
-                return res.status(400).json({
-                    message: `Quantidade inválida para o produto ID ${item.idProduto} (${produto.descricao}).`
+                    message: `Produto não encontrado ou indisponível: ID ${idString}`
                 });
             }
             const precoUnit = Number(produto.precoVenda);
             if (produto.precoVenda === undefined || produto.precoVenda === null || isNaN(precoUnit)) {
                 return res.status(400).json({
-                    message: `O produto ID ${item.idProduto} (${produto.descricao}) não possui um preço de venda válido cadastrado.`
+                    message: `O produto ID ${idString} (${produto.descricao}) não possui um preço de venda válido cadastrado.`
                 });
             }
 
@@ -69,53 +72,62 @@ exports.createPublicOrder = async (req, res) => {
                 quantidade: qtdComprada,
                 precoVenda: precoUnit
             });
-
-            bulkOperations.push({
-                updateOne: {
-                    filter: {
-                        storeId: store.id,
-                        idProduto: idString
-                    },
-                    update: {
-                        $inc: { estoque: -qtdComprada }
-                    }
-                }
-            });
         }
 
-        const newOrder = await Order.create({
-            storeId: store.id,
-            idCliente: store.idCliente,
-            items: orderItems,
-            client: {
-                nome: client.nome,
-                telefone: client.telefone,
-                endereco: client.endereco,
-                numero: client.numero,
-                bairro: client.bairro,
-                cidade: client.cidade,
-                estado: client.estado,
-                cep: client.cep || ''
-            },
-            PaymentMethod: req.body.PaymentMethod,
-            total: calculatedTotal
-        });
-
-        try {
-            const resultado = await Product.bulkWrite(bulkOperations, { ordered: false });
-
-            if (resultado.matchedCount !== bulkOperations.length) {
-                console.error(
-                    `Baixa divergente no pedido ${newOrder._id}: ` +
-                    `esperado ${bulkOperations.length}, encontrado ${resultado.matchedCount}`
+        // Reserva o estoque item a item: a baixa só acontece se houver saldo suficiente.
+        // Se algum item falhar, desfaz as baixas já feitas e o pedido não é criado.
+        const baixasFeitas = [];
+        const desfazerBaixas = async () => {
+            for (const baixa of baixasFeitas) {
+                await Product.updateOne(
+                    { storeId: store._id, idProduto: baixa.idProduto },
+                    { $inc: { estoque: baixa.quantidade } }
                 );
             }
-        } catch (erro) {
-            console.error(
-                `Falha na baixa de estoque do pedido ${newOrder._id}. ` +
-                `Aplicadas: ${erro.result?.modifiedCount ?? 'desconhecido'} de ${bulkOperations.length}`,
-                erro
+        };
+
+        for (const item of orderItems) {
+            const resultado = await Product.updateOne(
+                {
+                    storeId: store._id,
+                    idProduto: item.idProduto,
+                    active: true,
+                    estoque: { $gte: item.quantidade }
+                },
+                { $inc: { estoque: -item.quantidade } }
             );
+
+            if (resultado.modifiedCount !== 1) {
+                await desfazerBaixas();
+                return res.status(409).json({
+                    message: `Estoque insuficiente para ${item.descricao}.`
+                });
+            }
+            baixasFeitas.push(item);
+        }
+
+        let newOrder;
+        try {
+            newOrder = await Order.create({
+                storeId: store._id,
+                idCliente: store.idCliente,
+                items: orderItems,
+                client: {
+                    nome: client.nome,
+                    telefone: client.telefone,
+                    endereco: client.endereco,
+                    numero: client.numero,
+                    bairro: client.bairro,
+                    cidade: client.cidade,
+                    estado: client.estado,
+                    cep: client.cep || ''
+                },
+                PaymentMethod,
+                total: calculatedTotal
+            });
+        } catch (erro) {
+            await desfazerBaixas();
+            throw erro;
         }
 
         return res.status(201).json(newOrder);
@@ -219,6 +231,71 @@ exports.assignMotoBoyToOrder = async (req, res) => {
         });
     }
 };
+// Transições permitidas: de onde o pedido pode sair para cada novo status
+const TRANSICOES_STATUS = {
+    ENTREGUE: ['EM ROTA'],
+    CANCELADO: ['PENDENTE', 'EM ROTA']
+};
+
+exports.updateOrderStatus = async (req, res) => {
+    try {
+        const { id: storeId } = req.user;
+        const { orderId } = req.params;
+        const { status } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(orderId)) {
+            return res.status(400).json({ message: 'Identificador de pedido inválido.' });
+        }
+        const statusAnteriores = TRANSICOES_STATUS[status];
+        if (!statusAnteriores) {
+            return res.status(400).json({ message: 'Status inválido. Use ENTREGUE ou CANCELADO.' });
+        }
+
+        // A troca é condicionada ao status atual, então dois cliques não cancelam duas vezes
+        const updatedOrder = await Order.findOneAndUpdate(
+            { _id: orderId, storeId, status: { $in: statusAnteriores } },
+            { $set: { status } },
+            { new: true }
+        ).populate('motoboyId', 'name commission active');
+
+        if (!updatedOrder) {
+            return res.status(409).json({
+                message: status === 'ENTREGUE'
+                    ? 'Só é possível marcar como entregue um pedido EM ROTA.'
+                    : 'Só é possível cancelar pedidos PENDENTE ou EM ROTA.'
+            });
+        }
+
+        // Cancelamento devolve ao estoque o que foi baixado na criação do pedido
+        if (status === 'CANCELADO' && updatedOrder.items.length > 0) {
+            try {
+                await Product.bulkWrite(
+                    updatedOrder.items.map((item) => ({
+                        updateOne: {
+                            filter: { storeId: updatedOrder.storeId, idProduto: item.idProduto },
+                            update: { $inc: { estoque: item.quantidade } }
+                        }
+                    })),
+                    { ordered: false }
+                );
+            } catch (erro) {
+                console.error(`Falha ao devolver estoque do pedido cancelado ${updatedOrder._id}:`, erro);
+            }
+        }
+
+        return res.status(200).json({
+            message: status === 'ENTREGUE' ? 'Pedido marcado como entregue.' : 'Pedido cancelado.',
+            order: updatedOrder
+        });
+    } catch (error) {
+        console.error('Erro ao atualizar status do pedido:', error);
+        return res.status(500).json({
+            message: 'Erro interno ao atualizar o status do pedido.',
+            error: error.message
+        });
+    }
+};
+
 // Converte 'AAAA-MM-DD' no início desse dia no horário de Brasília (UTC-3)
 function parseDataBrasil(valor) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;

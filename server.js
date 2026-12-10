@@ -1,6 +1,7 @@
+require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
-const authRoutes = require('./src/routes/authRoutes');
+const authRoutes = require('./src/routes/AuthRoutes');
 const AdminRoutes = require('./src/routes/AdminRoutes');
 const ProductsRoutes = require('./src/routes/ProductsRoutes');
 const StoreRoutes = require('./src/routes/StoresRoutes');
@@ -11,15 +12,9 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 
 const app = express();
-require('dotenv').config();
 app.use(cookieParser());
 app.use(cors({ origin: process.env.FRONTEND_URL, credentials: true }));
 app.use(express.json({ limit: '5mb' }));
-
-
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('Conectado ao MongoDB no banco: delivery'))
-  .catch((err) => console.error('Erro ao conectar ao MongoDB:', err));
 
 app.use('/', authRoutes);
 app.use('/', AdminRoutes);
@@ -30,6 +25,16 @@ app.use('/', UploadRoutes);
 app.use('/', MotoBoysRoutes);
 
 const PORT = process.env.PORT;
-app.listen(PORT, () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
-});
+
+// Só aceita requisições depois que o banco estiver conectado
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => {
+    console.log('Conectado ao MongoDB no banco: delivery');
+    app.listen(PORT, () => {
+      console.log(`Servidor rodando na porta ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Erro ao conectar ao MongoDB:', err);
+    process.exit(1);
+  });
