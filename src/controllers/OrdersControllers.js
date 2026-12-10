@@ -323,26 +323,52 @@ exports.getPaymentMethodsReport = async (req, res) => {
         const fim = new Date(fimDia.getTime() + 24 * 60 * 60 * 1000);
         const { ObjectId } = mongoose.Types;
 
-        const metodos = await Order.aggregate([
-            {
-                $match: {
-                    storeId: new ObjectId(storeId),
-                    status: { $ne: 'CANCELADO' },
-                    _id: {
-                        $gte: ObjectId.createFromTime(Math.floor(inicio.getTime() / 1000)),
-                        $lt: ObjectId.createFromTime(Math.floor(fim.getTime() / 1000))
-                    }
+        const filtro = {
+            $match: {
+                storeId: new ObjectId(storeId),
+                status: { $ne: 'CANCELADO' },
+                _id: {
+                    $gte: ObjectId.createFromTime(Math.floor(inicio.getTime() / 1000)),
+                    $lt: ObjectId.createFromTime(Math.floor(fim.getTime() / 1000))
                 }
-            },
-            { $group: { _id: '$PaymentMethod', pedidos: { $sum: 1 }, total: { $sum: '$total' } } },
-            { $project: { _id: 0, metodo: '$_id', pedidos: 1, total: 1 } },
-            { $sort: { pedidos: -1, total: -1 } }
+            }
+        };
+
+        const [metodos, porDia] = await Promise.all([
+            Order.aggregate([
+                filtro,
+                { $group: { _id: '$PaymentMethod', pedidos: { $sum: 1 }, total: { $sum: '$total' } } },
+                { $project: { _id: 0, metodo: '$_id', pedidos: 1, total: 1 } },
+                { $sort: { pedidos: -1, total: -1 } }
+            ]),
+            // Mesmos pedidos, separados por dia (horário de Brasília) e forma de pagamento, para o gráfico
+            Order.aggregate([
+                filtro,
+                {
+                    $group: {
+                        _id: {
+                            dia: {
+                                $dateToString: {
+                                    format: '%Y-%m-%d',
+                                    date: { $toDate: '$_id' },
+                                    timezone: 'America/Sao_Paulo'
+                                }
+                            },
+                            metodo: '$PaymentMethod'
+                        },
+                        pedidos: { $sum: 1 },
+                        total: { $sum: '$total' }
+                    }
+                },
+                { $project: { _id: 0, dia: '$_id.dia', metodo: '$_id.metodo', pedidos: 1, total: 1 } },
+                { $sort: { dia: 1 } }
+            ])
         ]);
 
         const totalPedidos = metodos.reduce((acc, m) => acc + m.pedidos, 0);
         const totalVendido = metodos.reduce((acc, m) => acc + m.total, 0);
 
-        return res.status(200).json({ metodos, totalPedidos, totalVendido });
+        return res.status(200).json({ metodos, porDia, totalPedidos, totalVendido });
     } catch (error) {
         console.error('Erro ao gerar relatório de pagamentos:', error);
         return res.status(500).json({
