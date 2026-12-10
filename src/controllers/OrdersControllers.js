@@ -74,8 +74,9 @@ exports.createPublicOrder = async (req, res) => {
             });
         }
 
-        // Reserva o estoque item a item: a baixa só acontece se houver saldo suficiente.
-        // Se algum item falhar, desfaz as baixas já feitas e o pedido não é criado.
+        // Baixa o estoque item a item. A venda é permitida mesmo sem saldo:
+        // o estoque pode ficar negativo. Se algum produto ficar indisponível no meio
+        // da operação (inativado/removido), desfaz as baixas já feitas e o pedido não é criado.
         const baixasFeitas = [];
         const desfazerBaixas = async () => {
             for (const baixa of baixasFeitas) {
@@ -91,16 +92,15 @@ exports.createPublicOrder = async (req, res) => {
                 {
                     storeId: store._id,
                     idProduto: item.idProduto,
-                    active: true,
-                    estoque: { $gte: item.quantidade }
+                    active: true
                 },
                 { $inc: { estoque: -item.quantidade } }
             );
 
-            if (resultado.modifiedCount !== 1) {
+            if (resultado.matchedCount !== 1) {
                 await desfazerBaixas();
                 return res.status(409).json({
-                    message: `Estoque insuficiente para ${item.descricao}.`
+                    message: `Produto indisponível no momento: ${item.descricao}.`
                 });
             }
             baixasFeitas.push(item);
