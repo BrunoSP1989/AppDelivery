@@ -14,6 +14,8 @@ router.get('/store/:slug', StoreController.getStoreBySlug);
 router.patch('/store/status', authMiddleware, StoreController.updateStatusStore);
 // Rota para o lojista definir a taxa de entrega
 router.patch('/store/delivery-fee', authMiddleware, StoreController.updateDeliveryFee);
+// Rota para o lojista definir o WhatsApp de contato
+router.patch('/store/whatsapp', authMiddleware, StoreController.updateWhatsapp);
 // Rota para gravar o link da logo da loja
 router.patch('/store/logo', authMiddleware, StoreController.updateStoreLogo);
 

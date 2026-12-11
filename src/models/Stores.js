@@ -51,6 +51,11 @@ const storeSchema = new mongoose.Schema({
     min: 0,
     set: (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100
   },
+  // WhatsApp da loja (só dígitos, com DDI e DDD, ex.: 5511999999999), usado no botão de contato após o pedido
+  whatsapp: {
+    type: String,
+    default: null
+  },
   logoStoreUrl: {
     type: String,
     default: null

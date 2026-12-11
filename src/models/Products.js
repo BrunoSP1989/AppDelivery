@@ -49,6 +49,8 @@ const ProductSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     }
+}, {
+    timestamps: true
 });
 ProductSchema.plugin(mongoosePaginate);
 ProductSchema.index({ storeId: 1, idProduto: 1 }, { unique: true });

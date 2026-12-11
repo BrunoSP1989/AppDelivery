@@ -82,6 +82,7 @@ exports.getStoreBySlug = async (req, res) => {
         fechamento: store.fechamento,
         slug: store.slug,
         taxaEntrega: store.taxaEntrega || 0,
+        whatsapp: store.whatsapp || null,
         logoStoreUrl: store.logoStoreUrl || null
       }
     });
@@ -178,6 +179,48 @@ exports.updateDeliveryFee = async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar taxa de entrega:', error);
     return res.status(500).json({ message: 'Erro interno ao atualizar a taxa de entrega.' });
+  }
+};
+
+// Recebe o WhatsApp em qualquer formato ("(11) 99999-9999", "+55 11 ...") e guarda só os dígitos
+// com o código do país. Vazio remove o número.
+exports.updateWhatsapp = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { whatsapp } = req.body;
+
+    if (whatsapp !== undefined && whatsapp !== null && typeof whatsapp !== 'string') {
+      return res.status(400).json({ message: 'WhatsApp inválido.' });
+    }
+
+    let digitos = (whatsapp || '').replace(/\D/g, '');
+    // Número brasileiro sem o 55 (DDD + número): acrescenta o código do país
+    if (digitos.length === 10 || digitos.length === 11) digitos = `55${digitos}`;
+
+    if (digitos && (digitos.length < 12 || digitos.length > 13)) {
+      return res.status(400).json({ message: 'Informe o WhatsApp com DDD, ex.: (11) 99999-9999.' });
+    }
+
+    const updatedStore = await Store.findByIdAndUpdate(
+      storeId,
+      { $set: { whatsapp: digitos || null } },
+      { new: true }
+    );
+    if (!updatedStore) {
+      return res.status(404).json({ message: 'Loja não encontrada.' });
+    }
+
+    return res.status(200).json({
+      message: digitos ? 'WhatsApp da loja atualizado com sucesso!' : 'WhatsApp da loja removido.',
+      store: {
+        id: updatedStore._id,
+        fantasia: updatedStore.fantasia,
+        whatsapp: updatedStore.whatsapp
+      }
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar WhatsApp da loja:', error);
+    return res.status(500).json({ message: 'Erro interno ao atualizar o WhatsApp da loja.' });
   }
 };
 

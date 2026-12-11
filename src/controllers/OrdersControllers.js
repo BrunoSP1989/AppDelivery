@@ -3,12 +3,15 @@ const Store = require('../models/Stores');
 const Product = require('../models/Products');
 const Order = require('../models/Orders');
 const MotoBoys = require('../models/MotoBoys');
+const Counter = require('../models/Counter');
+
+const LIMITE_OBSERVACAO = 300;
 
 const arredondar = (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
 
 exports.createPublicOrder = async (req, res) => {
     try {
-        const { storeId, items, client, PaymentMethod, trocoPara } = req.body;
+        const { storeId, items, client, PaymentMethod, trocoPara, observacao } = req.body;
 
         if (!storeId || !Array.isArray(items) || items.length === 0 || !client
             || !client.nome || !client.telefone || !client.endereco
@@ -18,6 +21,15 @@ exports.createPublicOrder = async (req, res) => {
         }
         if (!mongoose.Types.ObjectId.isValid(storeId)) {
             return res.status(400).json({ message: 'Loja inválida.' });
+        }
+        if (observacao !== undefined && observacao !== null && typeof observacao !== 'string') {
+            return res.status(400).json({ message: 'Observação inválida.' });
+        }
+        const observacaoFinal = (observacao || '').trim();
+        if (observacaoFinal.length > LIMITE_OBSERVACAO) {
+            return res.status(400).json({
+                message: `A observação pode ter no máximo ${LIMITE_OBSERVACAO} caracteres.`
+            });
         }
         const store = await Store.findById(storeId);
         if (!store) {
@@ -130,9 +142,11 @@ exports.createPublicOrder = async (req, res) => {
 
         let newOrder;
         try {
+            const numeroPedido = await Counter.proximo(store._id, 'pedido');
             newOrder = await Order.create({
                 storeId: store._id,
                 idCliente: store.idCliente,
+                numeroPedido,
                 items: orderItems,
                 client: {
                     nome: client.nome,
@@ -148,14 +162,30 @@ exports.createPublicOrder = async (req, res) => {
                 subtotal,
                 taxaEntrega,
                 total,
-                trocoPara: trocoParaFinal
+                trocoPara: trocoParaFinal,
+                observacao: observacaoFinal
             });
         } catch (erro) {
             await desfazerBaixas();
             throw erro;
         }
 
-        return res.status(201).json(newOrder);
+        // Devolve ao cliente só o resumo do pedido, sem dados internos da loja
+        return res.status(201).json({
+            id: newOrder._id,
+            numeroPedido: newOrder.numeroPedido,
+            status: newOrder.status,
+            items: newOrder.items.map(({ idProduto, descricao, quantidade, precoVenda }) => ({
+                idProduto, descricao, quantidade, precoVenda
+            })),
+            subtotal: newOrder.subtotal,
+            taxaEntrega: newOrder.taxaEntrega,
+            total: newOrder.total,
+            PaymentMethod: newOrder.PaymentMethod,
+            trocoPara: newOrder.trocoPara,
+            observacao: newOrder.observacao,
+            createdAt: newOrder.createdAt
+        });
 
     } catch (error) {
         console.error('Erro na criação do pedido:', error);
@@ -186,7 +216,7 @@ exports.getOrdersByStore = async (req, res) => {
             page,
             limit,
             sort: { _id: -1 },
-            select: 'status subtotal taxaEntrega total trocoPara createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId',
+            select: 'numeroPedido status subtotal taxaEntrega total trocoPara observacao createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId',
             populate: {
                 path: 'motoboyId',
                 select: 'name commission active'

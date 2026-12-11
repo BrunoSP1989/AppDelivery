@@ -260,6 +260,24 @@ Atualiza o status da loja (`active`), ativando ou inativando a loja autenticada.
 }
 ```
 
+#### PATCH /store/delivery-fee
+Define a taxa de entrega da loja autenticada, somada ao total de cada pedido. Use `0` para entrega grátis.
+
+```json
+{
+  "taxaEntrega": 5.5
+}
+```
+
+#### PATCH /store/whatsapp
+Define o WhatsApp de contato da loja autenticada, mostrado ao cliente depois que ele finaliza o pedido. Aceita qualquer formato com DDD (`"(11) 99999-9999"`, `"+55 11 99999-9999"`) e grava só os dígitos com o código do país (`5511999999999`). Envie `""` para remover.
+
+```json
+{
+  "whatsapp": "(11) 99999-9999"
+}
+```
+
 #### PATCH /store/logo
 Grava o link da logo da loja autenticada. Use a `fileUrl` retornada por `POST /upload/presigned-url-logo`, depois que a imagem já tiver sido enviada ao S3.
 
@@ -389,11 +407,18 @@ Body:
     "estado": "SP",
     "cep": "01000-000"
   },
-  "PaymentMethod": "PIX"
+  "PaymentMethod": "DINHEIRO",
+  "trocoPara": 100,
+  "observacao": "Sem cebola. Portão azul."
 }
 ```
 
-> Ao criar o pedido, o sistema valida a existência dos produtos, recalcula o valor total, reduz o estoque e cria o registro do pedido.
+- `trocoPara` (opcional, só para `DINHEIRO`): valor que o cliente vai entregar; deve ser maior ou igual ao total.
+- `observacao` (opcional): até 300 caracteres.
+
+> Ao criar o pedido, o sistema valida a existência dos produtos, recalcula o valor total (itens + taxa de entrega da loja), reduz o estoque e cria o registro do pedido com um número sequencial por loja (`numeroPedido`).
+
+A resposta traz só o resumo do pedido: `id`, `numeroPedido`, `status`, `items`, `subtotal`, `taxaEntrega`, `total`, `PaymentMethod`, `trocoPara`, `observacao` e `createdAt`.
 
 Valores aceitos em `PaymentMethod`: `DINHEIRO`, `CARTAO_CREDITO`, `CARTAO_DEBITO`, `TICKET` e `PIX`.
 
