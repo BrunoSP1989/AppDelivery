@@ -44,6 +44,13 @@ const storeSchema = new mongoose.Schema({
   fechamento: {
     type: String
   },
+  // Taxa de entrega cobrada em cada pedido, definida pelo lojista
+  taxaEntrega: {
+    type: Number,
+    default: 0,
+    min: 0,
+    set: (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100
+  },
   logoStoreUrl: {
     type: String,
     default: null

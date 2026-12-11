@@ -12,6 +12,8 @@ router.patch('/store/update-password', authMiddleware, StoreController.updatePas
 router.get('/store/:slug', StoreController.getStoreBySlug);
 // Rota para atualizar o status da loja (ativa/inativa)
 router.patch('/store/status', authMiddleware, StoreController.updateStatusStore);
+// Rota para o lojista definir a taxa de entrega
+router.patch('/store/delivery-fee', authMiddleware, StoreController.updateDeliveryFee);
 // Rota para gravar o link da logo da loja
 router.patch('/store/logo', authMiddleware, StoreController.updateStoreLogo);
 

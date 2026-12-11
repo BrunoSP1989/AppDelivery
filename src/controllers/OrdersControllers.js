@@ -4,9 +4,11 @@ const Product = require('../models/Products');
 const Order = require('../models/Orders');
 const MotoBoys = require('../models/MotoBoys');
 
+const arredondar = (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
+
 exports.createPublicOrder = async (req, res) => {
     try {
-        const { storeId, items, client, PaymentMethod } = req.body;
+        const { storeId, items, client, PaymentMethod, trocoPara } = req.body;
 
         if (!storeId || !Array.isArray(items) || items.length === 0 || !client
             || !client.nome || !client.telefone || !client.endereco
@@ -74,6 +76,26 @@ exports.createPublicOrder = async (req, res) => {
             });
         }
 
+        const subtotal = arredondar(calculatedTotal);
+        const taxaEntrega = arredondar(store.taxaEntrega || 0);
+        const total = arredondar(subtotal + taxaEntrega);
+
+        // Troco: só vale para DINHEIRO e é opcional (sem valor = cliente paga o valor exato)
+        let trocoParaFinal = null;
+        if (PaymentMethod === 'DINHEIRO'
+            && trocoPara !== undefined && trocoPara !== null && trocoPara !== '') {
+            const valor = Number(trocoPara);
+            if (!Number.isFinite(valor) || valor <= 0) {
+                return res.status(400).json({ message: 'Valor de troco inválido.' });
+            }
+            if (arredondar(valor) < total) {
+                return res.status(400).json({
+                    message: `O valor para troco (R$ ${arredondar(valor).toFixed(2)}) é menor que o total do pedido (R$ ${total.toFixed(2)}).`
+                });
+            }
+            trocoParaFinal = arredondar(valor);
+        }
+
         // Baixa o estoque item a item. A venda é permitida mesmo sem saldo:
         // o estoque pode ficar negativo. Se algum produto ficar indisponível no meio
         // da operação (inativado/removido), desfaz as baixas já feitas e o pedido não é criado.
@@ -123,7 +145,10 @@ exports.createPublicOrder = async (req, res) => {
                     cep: client.cep || ''
                 },
                 PaymentMethod,
-                total: calculatedTotal
+                subtotal,
+                taxaEntrega,
+                total,
+                trocoPara: trocoParaFinal
             });
         } catch (erro) {
             await desfazerBaixas();
@@ -161,7 +186,7 @@ exports.getOrdersByStore = async (req, res) => {
             page,
             limit,
             sort: { _id: -1 },
-            select: 'status total createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId',
+            select: 'status subtotal taxaEntrega total trocoPara createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId',
             populate: {
                 path: 'motoboyId',
                 select: 'name commission active'

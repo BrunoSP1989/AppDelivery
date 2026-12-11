@@ -50,7 +50,12 @@ const OrderSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    // total = subtotal (soma dos itens) + taxaEntrega
+    subtotal: { type: Number, default: 0 },
+    taxaEntrega: { type: Number, default: 0 },
     total: { type: Number, required: true },
+    // Só no pagamento em DINHEIRO: valor que o cliente vai entregar (null = sem troco)
+    trocoPara: { type: Number, default: null },
     status: {
       type: String,
       enum: ['PENDENTE', 'EM ROTA', 'ENTREGUE', 'CANCELADO'],

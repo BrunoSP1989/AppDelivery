@@ -81,6 +81,7 @@ exports.getStoreBySlug = async (req, res) => {
         abertura: store.abertura,
         fechamento: store.fechamento,
         slug: store.slug,
+        taxaEntrega: store.taxaEntrega || 0,
         logoStoreUrl: store.logoStoreUrl || null
       }
     });
@@ -143,6 +144,40 @@ exports.updateStatusStore = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json({ message: 'Erro interno ao atualizar o status da loja.' });
+  }
+};
+
+exports.updateDeliveryFee = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { taxaEntrega } = req.body;
+
+    const valor = Number(taxaEntrega);
+    if (taxaEntrega === undefined || taxaEntrega === null || taxaEntrega === ''
+      || !Number.isFinite(valor) || valor < 0) {
+      return res.status(400).json({ message: 'Informe uma taxa de entrega válida (0 ou maior).' });
+    }
+
+    const updatedStore = await Store.findByIdAndUpdate(
+      storeId,
+      { $set: { taxaEntrega: valor } },
+      { new: true, runValidators: true }
+    );
+    if (!updatedStore) {
+      return res.status(404).json({ message: 'Loja não encontrada.' });
+    }
+
+    return res.status(200).json({
+      message: 'Taxa de entrega atualizada com sucesso!',
+      store: {
+        id: updatedStore._id,
+        fantasia: updatedStore.fantasia,
+        taxaEntrega: updatedStore.taxaEntrega
+      }
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar taxa de entrega:', error);
+    return res.status(500).json({ message: 'Erro interno ao atualizar a taxa de entrega.' });
   }
 };
 
