@@ -6,6 +6,17 @@ const roundToTwoDecimals = (valor) => {
   return isNaN(num) ? 0 : Math.round(num * 100) / 100;
 };
 
+const LIMITE_BUSCA = 100;
+
+// Texto da busca: aceita só texto (?search=a&search=b vira lista e é ignorada), sem espaços nas
+// pontas e com no máximo LIMITE_BUSCA caracteres
+const textoDeBusca = (valor) =>
+  typeof valor === 'string' ? valor.trim().slice(0, LIMITE_BUSCA) : '';
+
+// Faz o banco procurar o texto exatamente como foi digitado: caracteres como ( ) * + ? [ ]
+// deixam de ser comandos de expressão regular. Evita erro 500 e buscas lentas de propósito (ReDoS).
+const escaparRegex = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 exports.createProduct = async (req, res) => {
   try {
     const productsArray = req.body;
@@ -99,10 +110,9 @@ exports.getProductsByStore = async (req, res) => {
       storeId: store._id,
       active: true,
     };
-    if (search) {
-      query.$or = [
-        { descricao: { $regex: search, $options: 'i' } }
-      ];
+    const termo = textoDeBusca(search);
+    if (termo) {
+      query.descricao = { $regex: escaparRegex(termo), $options: 'i' };
     }
 
     const result = await Product.paginate(query, options);
