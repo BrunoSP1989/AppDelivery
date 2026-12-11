@@ -89,9 +89,27 @@ AWS_REGION=sa-east-1
 AWS_S3_BUCKET_NAME=seu-bucket
 AWS_ACCESS_KEY_ID=sua-chave
 AWS_SECRET_ACCESS_KEY=sua-chave-secreta
+# Opcional: quantos proxies ficam na frente da API (veja "Proteção contra abuso")
+# TRUST_PROXY=1
 ```
 
 > Ajuste os valores conforme o ambiente local ou de produção.
+
+## Proteção contra abuso
+
+Configurada em `src/middlewares/security.js`:
+
+| Onde | Limite por IP | Observação |
+|---|---|---|
+| `/login`, `/login-admin`, `/login-cnpj` | 10 erros a cada 15 min | Logins corretos não contam |
+| `/create-order` | 20 pedidos a cada 10 min, por IP e por loja | Conta por cliente: muitos clientes diferentes nunca são bloqueados |
+| Todas as rotas | 300 requisições por minuto | |
+
+Ao passar do limite, a API responde `429` com `{ "message": "..." }`. Os cabeçalhos de segurança vêm do `helmet`.
+
+Os contadores ficam na memória do servidor: reiniciar a API zera os contadores. Isso funciona com **uma única instância** da API. Com várias, seria preciso um armazenamento compartilhado (ex.: Redis).
+
+**`TRUST_PROXY`:** hospedagens como Render, Railway, Fly.io e Heroku colocam um proxy na frente da API. Sem essa configuração, todos os clientes pareceriam ter o mesmo IP e dividiriam o mesmo limite. O padrão já atende a maioria dos casos: `1` com `NODE_ENV=production` e `0` fora dele. Só mude se a hospedagem tiver mais de um proxy (ex.: Cloudflare + hospedagem = `2`), ou use `0` se a API ficar exposta direto, sem proxy.
 
 ## Instalação
 

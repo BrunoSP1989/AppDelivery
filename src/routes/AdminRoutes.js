@@ -4,6 +4,7 @@ const AuthController = require('../controllers/AuthControllers');
 const AdminController = require('../controllers/AdminControllers');
 const Admin = require('../models/Admin');
 const { authMiddlewareAdmin } = require('../middlewares/authMiddleware');
+const { limiteLogin } = require('../middlewares/security');
 
 // Libera o cadastro sem login apenas para criar o primeiro administrador;
 // depois disso, só um administrador autenticado pode criar outro.
@@ -19,7 +20,7 @@ async function allowFirstAdminOrRequireAdmin(req, res, next) {
 }
 
 // Rota de Login Admin
-router.post('/login-admin', AuthController.loginAdmin);
+router.post('/login-admin', limiteLogin, AuthController.loginAdmin);
 // Rota para criar um novo administrador
 router.post('/register-admin', allowFirstAdminOrRequireAdmin, AdminController.registerAdmin);
 // Rota do Refresh Token Admin
