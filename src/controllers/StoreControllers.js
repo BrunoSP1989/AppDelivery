@@ -94,7 +94,17 @@ exports.getStoreBySlug = async (req, res) => {
 exports.updatePasswordStoreById = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { oldpassword, password } = req.body;
+    const { oldpassword, password } = req.body || {};
+
+    if (typeof oldpassword !== 'string'
+      || typeof password !== 'string'
+      || !oldpassword
+      || !password) {
+      return res.status(400).json({ message: 'Senha antiga e nova senha são obrigatórios' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'A nova senha deve ter pelo menos 6 caracteres.' });
+    }
 
     const store = await Store.findById(storeId);
     if (!store) {
@@ -127,7 +137,11 @@ exports.updatePasswordStoreById = async (req, res) => {
 exports.updateStatusStore = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { active } = req.body;
+    const { active } = req.body || {};
+    
+    if (typeof active !== 'boolean') {
+      return res.status(400).json({ message: 'Informe se a loja está aberta (true) ou fechada (false)' });
+    }
 
     const updatedStore = await Store.findByIdAndUpdate(storeId, { $set: { active } }, { new: true });
     if (!updatedStore) {
