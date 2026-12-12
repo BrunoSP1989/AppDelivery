@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 
-// Contadores sequenciais por loja (ex.: número do pedido: 1, 2, 3...)
 const counterSchema = new mongoose.Schema({
     storeId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -19,7 +18,6 @@ const counterSchema = new mongoose.Schema({
 
 counterSchema.index({ storeId: 1, nome: 1 }, { unique: true });
 
-// Incrementa e devolve o próximo valor do contador, criando-o se ainda não existir
 counterSchema.statics.proximo = async function (storeId, nome) {
     const contador = await this.findOneAndUpdate(
         { storeId, nome },

@@ -59,7 +59,6 @@ exports.getMotoBoyByStore = async (req, res) => {
             return res.status(400).json({ message: 'Slug da loja não informado.' });
         }
 
-        // O slug precisa ser da própria loja autenticada
         const store = await Store.findOne({ slug, _id: req.user.id }).lean();
         if (!store) {
             return res.status(404).json({ message: 'Loja não encontrada para este usuário.' });
@@ -87,7 +86,6 @@ exports.getMotoBoysCommissionByStore = async (req, res) => {
             return res.status(400).json({ message: 'Slug da loja não informado.' });
         }
 
-        // O slug precisa ser da própria loja autenticada
         const store = await Store.findOne({ slug, _id: req.user.id }).lean();
         if (!store) {
             return res.status(404).json({ message: 'Loja não encontrada para este usuário.' });
@@ -95,7 +93,6 @@ exports.getMotoBoysCommissionByStore = async (req, res) => {
 
         const relatorioComissoes = await Orders.aggregate([
             {
-                // Comissão só conta pedidos efetivamente entregues
                 $match: {
                     storeId: store._id,
                     status: 'ENTREGUE',
@@ -127,8 +124,8 @@ exports.getMotoBoysCommissionByStore = async (req, res) => {
                 $project: {
                     _id: 0,
                     entregadorId: "$_id",
-                    nomeEntregador: "$dadosEntregador.name", // Ajustado de .nome para .name
-                    valorComissaoUnitaria: "$dadosEntregador.commission", // Ajustado de .comissao para .commission
+                    nomeEntregador: "$dadosEntregador.name",
+                    valorComissaoUnitaria: "$dadosEntregador.commission",
                     totalPedidos: 1,
                     totalAReceber: {
                         $multiply: ["$totalPedidos", "$dadosEntregador.commission"]

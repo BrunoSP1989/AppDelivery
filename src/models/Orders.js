@@ -23,7 +23,6 @@ const OrderSchema = new mongoose.Schema(
       required: true,
       index: true
     },
-    // Número sequencial do pedido dentro da loja (1, 2, 3...), mostrado ao cliente e no cupom
     numeroPedido: {
       type: Number,
       default: null
@@ -55,13 +54,10 @@ const OrderSchema = new mongoose.Schema(
       default: null,
       index: true
     },
-    // total = subtotal (soma dos itens) + taxaEntrega
     subtotal: { type: Number, default: 0 },
     taxaEntrega: { type: Number, default: 0 },
     total: { type: Number, required: true },
-    // Só no pagamento em DINHEIRO: valor que o cliente vai entregar (null = sem troco)
     trocoPara: { type: Number, default: null },
-    // Observação do cliente (ex.: "sem cebola", "portão azul")
     observacao: { type: String, trim: true, maxlength: 300, default: '' },
     status: {
       type: String,

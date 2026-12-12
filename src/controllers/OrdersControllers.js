@@ -39,7 +39,6 @@ exports.createPublicOrder = async (req, res) => {
             return res.status(403).json({ message: 'A loja está fechada no momento e não está recebendo pedidos.' });
         }
 
-        // Junta itens repetidos do mesmo produto em uma única linha
         const quantidades = new Map();
         for (const item of items) {
             const idString = String(item?.idProduto ?? '');
@@ -92,7 +91,6 @@ exports.createPublicOrder = async (req, res) => {
         const taxaEntrega = arredondar(store.taxaEntrega || 0);
         const total = arredondar(subtotal + taxaEntrega);
 
-        // Troco: só vale para DINHEIRO e é opcional (sem valor = cliente paga o valor exato)
         let trocoParaFinal = null;
         if (PaymentMethod === 'DINHEIRO'
             && trocoPara !== undefined && trocoPara !== null && trocoPara !== '') {
@@ -108,9 +106,6 @@ exports.createPublicOrder = async (req, res) => {
             trocoParaFinal = arredondar(valor);
         }
 
-        // Baixa o estoque item a item. A venda é permitida mesmo sem saldo:
-        // o estoque pode ficar negativo. Se algum produto ficar indisponível no meio
-        // da operação (inativado/removido), desfaz as baixas já feitas e o pedido não é criado.
         const baixasFeitas = [];
         const desfazerBaixas = async () => {
             for (const baixa of baixasFeitas) {
@@ -170,7 +165,6 @@ exports.createPublicOrder = async (req, res) => {
             throw erro;
         }
 
-        // Devolve ao cliente só o resumo do pedido, sem dados internos da loja
         return res.status(201).json({
             id: newOrder._id,
             numeroPedido: newOrder.numeroPedido,
@@ -286,7 +280,6 @@ exports.assignMotoBoyToOrder = async (req, res) => {
         });
     }
 };
-// Transições permitidas: de onde o pedido pode sair para cada novo status
 const TRANSICOES_STATUS = {
     ENTREGUE: ['EM ROTA'],
     CANCELADO: ['PENDENTE', 'EM ROTA']
@@ -306,7 +299,6 @@ exports.updateOrderStatus = async (req, res) => {
             return res.status(400).json({ message: 'Status inválido. Use ENTREGUE ou CANCELADO.' });
         }
 
-        // A troca é condicionada ao status atual, então dois cliques não cancelam duas vezes
         const updatedOrder = await Order.findOneAndUpdate(
             { _id: orderId, storeId, status: { $in: statusAnteriores } },
             { $set: { status } },
@@ -321,7 +313,6 @@ exports.updateOrderStatus = async (req, res) => {
             });
         }
 
-        // Cancelamento devolve ao estoque o que foi baixado na criação do pedido
         if (status === 'CANCELADO' && updatedOrder.items.length > 0) {
             try {
                 await Product.bulkWrite(
@@ -351,7 +342,6 @@ exports.updateOrderStatus = async (req, res) => {
     }
 };
 
-// Converte 'AAAA-MM-DD' no início desse dia no horário de Brasília (UTC-3)
 function parseDataBrasil(valor) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;
     const data = new Date(`${valor}T00:00:00-03:00`);
@@ -374,7 +364,6 @@ exports.getPaymentMethodsReport = async (req, res) => {
             return res.status(400).json({ message: 'A data inicial não pode ser maior que a data final.' });
         }
 
-        // O pedido não tem createdAt: a data de criação vem do próprio _id
         const fim = new Date(fimDia.getTime() + 24 * 60 * 60 * 1000);
         const { ObjectId } = mongoose.Types;
 
@@ -396,7 +385,6 @@ exports.getPaymentMethodsReport = async (req, res) => {
                 { $project: { _id: 0, metodo: '$_id', pedidos: 1, total: 1 } },
                 { $sort: { pedidos: -1, total: -1 } }
             ]),
-            // Mesmos pedidos, separados por dia (horário de Brasília) e forma de pagamento, para o gráfico
             Order.aggregate([
                 filtro,
                 {

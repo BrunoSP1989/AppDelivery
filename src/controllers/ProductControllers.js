@@ -123,7 +123,6 @@ exports.getProductsByStore = async (req, res) => {
   }
 };
 
-// rota protegida de produtos
 exports.getProductsByStoreAdmin = async (req, res) => {
   try {
     const { id: storeId } = req.user;

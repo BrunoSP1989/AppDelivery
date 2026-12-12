@@ -14,7 +14,6 @@ const { aplicarSeguranca } = require('./src/middlewares/security');
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL, credentials: true }));
-// Depois do CORS: assim a resposta de "muitas tentativas" chega ao navegador com a mensagem
 aplicarSeguranca(app);
 app.use(cookieParser());
 app.use(express.json({ limit: '5mb' }));
@@ -29,7 +28,6 @@ app.use('/', MotoBoysRoutes);
 
 const PORT = process.env.PORT;
 
-// Só aceita requisições depois que o banco estiver conectado
 mongoose.connect(process.env.MONGO_URI)
   .then(() => {
     console.log('Conectado ao MongoDB no banco: delivery');

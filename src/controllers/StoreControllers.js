@@ -36,7 +36,6 @@ exports.registerStore = async (req, res) => {
       slug,
       abertura,
       fechamento,
-      // Loja é sempre 'manager': o papel 'admin' daria acesso às rotas de administração
       role: 'manager'
     });
 
@@ -196,8 +195,6 @@ exports.updateDeliveryFee = async (req, res) => {
   }
 };
 
-// Recebe o WhatsApp em qualquer formato ("(11) 99999-9999", "+55 11 ...") e guarda só os dígitos
-// com o código do país. Vazio remove o número.
 exports.updateWhatsapp = async (req, res) => {
   try {
     const { id: storeId } = req.user;
@@ -208,7 +205,6 @@ exports.updateWhatsapp = async (req, res) => {
     }
 
     let digitos = (whatsapp || '').replace(/\D/g, '');
-    // Número brasileiro sem o 55 (DDD + número): acrescenta o código do país
     if (digitos.length === 10 || digitos.length === 11) digitos = `55${digitos}`;
 
     if (digitos && (digitos.length < 12 || digitos.length > 13)) {
