@@ -23,6 +23,7 @@ const OrderSchema = new mongoose.Schema(
       required: true,
       index: true
     },
+    // Número do pedido na loja (1, 2, 3...)
     numeroPedido: {
       type: Number,
       default: null
@@ -54,10 +55,13 @@ const OrderSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    // total = subtotal + taxaEntrega
     subtotal: { type: Number, default: 0 },
     taxaEntrega: { type: Number, default: 0 },
     total: { type: Number, required: true },
+    // Só em DINHEIRO; null = sem troco
     trocoPara: { type: Number, default: null },
+    // Observação do cliente
     observacao: { type: String, trim: true, maxlength: 300, default: '' },
     status: {
       type: String,

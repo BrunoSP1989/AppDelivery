@@ -59,6 +59,7 @@ exports.getMotoBoyByStore = async (req, res) => {
             return res.status(400).json({ message: 'Slug da loja não informado.' });
         }
 
+        // Só aceita o slug da própria loja
         const store = await Store.findOne({ slug, _id: req.user.id }).lean();
         if (!store) {
             return res.status(404).json({ message: 'Loja não encontrada para este usuário.' });
@@ -86,6 +87,7 @@ exports.getMotoBoysCommissionByStore = async (req, res) => {
             return res.status(400).json({ message: 'Slug da loja não informado.' });
         }
 
+        // Só aceita o slug da própria loja
         const store = await Store.findOne({ slug, _id: req.user.id }).lean();
         if (!store) {
             return res.status(404).json({ message: 'Loja não encontrada para este usuário.' });
@@ -93,6 +95,7 @@ exports.getMotoBoysCommissionByStore = async (req, res) => {
 
         const relatorioComissoes = await Orders.aggregate([
             {
+                // Comissão conta só pedidos entregues
                 $match: {
                     storeId: store._id,
                     status: 'ENTREGUE',

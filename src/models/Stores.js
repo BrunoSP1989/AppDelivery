@@ -44,12 +44,14 @@ const storeSchema = new mongoose.Schema({
   fechamento: {
     type: String
   },
+  // Taxa de entrega por pedido
   taxaEntrega: {
     type: Number,
     default: 0,
     min: 0,
     set: (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100
   },
+  // Só dígitos, com DDI e DDD (ex.: 5511999999999)
   whatsapp: {
     type: String,
     default: null

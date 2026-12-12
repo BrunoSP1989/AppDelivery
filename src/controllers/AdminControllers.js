@@ -21,6 +21,7 @@ exports.registerAdmin = async (req, res) => {
     const newAdmin = new Admin({
       email,
       password: hashedPassword,
+      // Papel fixo: não vem da requisição
       role: 'admin'
     });
 

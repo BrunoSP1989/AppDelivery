@@ -36,6 +36,7 @@ exports.registerStore = async (req, res) => {
       slug,
       abertura,
       fechamento,
+      // Loja é sempre 'manager', nunca 'admin'
       role: 'manager'
     });
 
@@ -195,6 +196,7 @@ exports.updateDeliveryFee = async (req, res) => {
   }
 };
 
+// Guarda só os dígitos, com código do país. Vazio remove o número
 exports.updateWhatsapp = async (req, res) => {
   try {
     const { id: storeId } = req.user;
@@ -205,6 +207,7 @@ exports.updateWhatsapp = async (req, res) => {
     }
 
     let digitos = (whatsapp || '').replace(/\D/g, '');
+    // Sem o 55: acrescenta o código do Brasil
     if (digitos.length === 10 || digitos.length === 11) digitos = `55${digitos}`;
 
     if (digitos && (digitos.length < 12 || digitos.length > 13)) {

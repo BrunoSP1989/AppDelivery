@@ -39,6 +39,7 @@ exports.createPublicOrder = async (req, res) => {
             return res.status(403).json({ message: 'A loja está fechada no momento e não está recebendo pedidos.' });
         }
 
+        // Agrupa itens repetidos do mesmo produto
         const quantidades = new Map();
         for (const item of items) {
             const idString = String(item?.idProduto ?? '');
@@ -91,6 +92,7 @@ exports.createPublicOrder = async (req, res) => {
         const taxaEntrega = arredondar(store.taxaEntrega || 0);
         const total = arredondar(subtotal + taxaEntrega);
 
+        // Troco: só em DINHEIRO e opcional
         let trocoParaFinal = null;
         if (PaymentMethod === 'DINHEIRO'
             && trocoPara !== undefined && trocoPara !== null && trocoPara !== '') {
@@ -106,6 +108,7 @@ exports.createPublicOrder = async (req, res) => {
             trocoParaFinal = arredondar(valor);
         }
 
+        // Baixa o estoque (pode ficar negativo). Se um produto falhar, desfaz as baixas feitas
         const baixasFeitas = [];
         const desfazerBaixas = async () => {
             for (const baixa of baixasFeitas) {
@@ -165,6 +168,7 @@ exports.createPublicOrder = async (req, res) => {
             throw erro;
         }
 
+        // Devolve só o resumo, sem dados internos da loja
         return res.status(201).json({
             id: newOrder._id,
             numeroPedido: newOrder.numeroPedido,
@@ -280,6 +284,7 @@ exports.assignMotoBoyToOrder = async (req, res) => {
         });
     }
 };
+// Status de origem permitidos para cada novo status
 const TRANSICOES_STATUS = {
     ENTREGUE: ['EM ROTA'],
     CANCELADO: ['PENDENTE', 'EM ROTA']
@@ -299,6 +304,7 @@ exports.updateOrderStatus = async (req, res) => {
             return res.status(400).json({ message: 'Status inválido. Use ENTREGUE ou CANCELADO.' });
         }
 
+        // Filtra pelo status atual: evita cancelar duas vezes
         const updatedOrder = await Order.findOneAndUpdate(
             { _id: orderId, storeId, status: { $in: statusAnteriores } },
             { $set: { status } },
@@ -313,6 +319,7 @@ exports.updateOrderStatus = async (req, res) => {
             });
         }
 
+        // Cancelamento devolve os itens ao estoque
         if (status === 'CANCELADO' && updatedOrder.items.length > 0) {
             try {
                 await Product.bulkWrite(
@@ -342,6 +349,7 @@ exports.updateOrderStatus = async (req, res) => {
     }
 };
 
+// Converte 'AAAA-MM-DD' no início do dia em Brasília (UTC-3)
 function parseDataBrasil(valor) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;
     const data = new Date(`${valor}T00:00:00-03:00`);
@@ -364,6 +372,7 @@ exports.getPaymentMethodsReport = async (req, res) => {
             return res.status(400).json({ message: 'A data inicial não pode ser maior que a data final.' });
         }
 
+        // Pedido não tem createdAt: a data vem do _id
         const fim = new Date(fimDia.getTime() + 24 * 60 * 60 * 1000);
         const { ObjectId } = mongoose.Types;
 
@@ -385,6 +394,7 @@ exports.getPaymentMethodsReport = async (req, res) => {
                 { $project: { _id: 0, metodo: '$_id', pedidos: 1, total: 1 } },
                 { $sort: { pedidos: -1, total: -1 } }
             ]),
+            // Totais por dia e forma de pagamento, para o gráfico
             Order.aggregate([
                 filtro,
                 {

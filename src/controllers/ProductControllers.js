@@ -7,7 +7,9 @@ const roundToTwoDecimals = (valor) => {
 };
 
 const LIMITE_BUSCA = 100;
+// Aceita só string, sem espaços nas pontas e com até LIMITE_BUSCA caracteres
 const textoDeBusca = (valor) => typeof valor === 'string' ? valor.trim().slice(0, LIMITE_BUSCA) : '';
+// Busca o texto literal, sem operadores de regex (evita erro e ReDoS)
 const escaparRegex = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 exports.createProduct = async (req, res) => {
@@ -97,6 +99,7 @@ exports.getProductsByStore = async (req, res) => {
       limit,
       sort: { createdAt: -1 },
       lean: true,
+      // Vitrine pública: só campos para o cliente, sem custo e estoque
       select: 'descricao precoVenda unidade fotoUrl'
     };
 
@@ -123,6 +126,7 @@ exports.getProductsByStore = async (req, res) => {
   }
 };
 
+// Painel: todos os produtos e campos da loja do token
 exports.getProductsByStoreAdmin = async (req, res) => {
   try {
     const { id: storeId } = req.user;

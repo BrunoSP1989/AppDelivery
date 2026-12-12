@@ -14,6 +14,7 @@ const { aplicarSeguranca } = require('./src/middlewares/security');
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_URL, credentials: true }));
+// Depois do CORS, para o erro de limite chegar ao navegador
 aplicarSeguranca(app);
 app.use(cookieParser());
 app.use(express.json({ limit: '5mb' }));
@@ -28,6 +29,7 @@ app.use('/', MotoBoysRoutes);
 
 const PORT = process.env.PORT;
 
+// Só sobe o servidor depois de conectar ao banco
 mongoose.connect(process.env.MONGO_URI)
   .then(() => {
     console.log('Conectado ao MongoDB no banco: delivery');

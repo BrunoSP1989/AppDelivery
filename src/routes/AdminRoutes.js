@@ -6,6 +6,7 @@ const Admin = require('../models/Admin');
 const { authMiddlewareAdmin } = require('../middlewares/authMiddleware');
 const { limiteLogin } = require('../middlewares/security');
 
+// Sem login só para o primeiro admin; depois exige admin autenticado
 async function allowFirstAdminOrRequireAdmin(req, res, next) {
     try {
         const total = await Admin.estimatedDocumentCount();
@@ -17,7 +18,10 @@ async function allowFirstAdminOrRequireAdmin(req, res, next) {
     }
 }
 
+// Login admin
 router.post('/login-admin', limiteLogin, AuthController.loginAdmin);
+// Cadastro de admin
 router.post('/register-admin', allowFirstAdminOrRequireAdmin, AdminController.registerAdmin);
+// Refresh token admin
 router.post('/refresh-token-admin', AuthController.refreshTokenAdmin);
 module.exports = router;
