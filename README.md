@@ -23,6 +23,7 @@ Este projeto permite que:
 - AWS SDK v3 para S3
 - cookie-parser
 - cors
+- helmet e express-rate-limit (proteção contra abuso)
 - mongoose-paginate-v2
 - nodemon (desenvolvimento)
 
@@ -42,9 +43,11 @@ Este projeto permite que:
 │   │   ├── StoreControllers.js
 │   │   └── UpdatePictureControllers.js
 │   ├── middlewares/
-│   │   └── authMiddleware.js
+│   │   ├── authMiddleware.js
+│   │   └── security.js
 │   ├── models/
 │   │   ├── Admin.js
+│   │   ├── Counter.js
 │   │   ├── MotoBoys.js
 │   │   ├── Orders.js
 │   │   ├── Products.js
@@ -137,6 +140,14 @@ npm run dev
 ```
 
 O servidor será iniciado com `nodemon` e escutará na porta configurada em `PORT`.
+
+Modo de produção:
+
+```bash
+npm start
+```
+
+Em produção, defina `NODE_ENV=production`: sem ele, os cookies de login saem sem `secure`. O script `build` existe só para hospedagens que o exigem; o projeto é JavaScript puro e não tem o que compilar.
 
 ## Autenticação e autorização
 
@@ -259,7 +270,7 @@ A resposta retorna o identificador da loja, dados principais e uma senha tempor�
 #### GET /store/:slug
 Busca uma loja pela slug. A resposta inclui `logoStoreUrl` (ou `null` quando a loja ainda não tem logo).
 
-#### POST /store/update-password
+#### PATCH /store/update-password
 Atualiza a senha da loja autenticada.
 
 ```json
@@ -366,13 +377,27 @@ Resposta resumida:
 ```
 
 #### GET /:slug/products
-Retorna os produtos ativos de uma loja por slug, com paginação e busca opcional por descrição.
+Rota pública usada pela vitrine. Retorna os produtos ativos de uma loja por slug, com paginação e busca opcional por descrição.
 
 Exemplo:
 
 ```http
 GET /minha-loja/products?page=1&limit=10&search=coca
 ```
+
+Cada produto vem só com os campos que o cliente precisa: `_id`, `idProduto`, `descricao`, `precoVenda`, `unidade` e `fotoUrl`. Preço de custo e estoque **não** são enviados. O `idProduto` é necessário porque o pedido identifica os produtos por ele.
+
+#### GET /products
+Rota autenticada usada pelo painel. Retorna todos os produtos da loja do token, ativos e inativos, com todos os campos (inclusive `precoCusto` e `estoque`). Aceita os mesmos parâmetros `page`, `limit` e `search`.
+
+```http
+GET /products?page=1&limit=12&search=coca
+Authorization: Bearer <jwt>
+```
+
+A loja vem do token, não da URL: um lojista só consegue ver os próprios produtos.
+
+Nas duas rotas, `limit` vai de 1 a 100 (padrão 10) e `search` é limitado a 100 caracteres e buscado como texto literal.
 
 #### PATCH /photo
 Atualiza a foto de um produto específico da loja autenticada.
@@ -461,6 +486,39 @@ Vincula um motoboy ativo ao pedido e altera automaticamente o status de `PENDENT
 }
 ```
 
+#### PATCH /orders/:orderId/status
+Marca um pedido da loja autenticada como `ENTREGUE` ou `CANCELADO`.
+
+```json
+{
+  "status": "CANCELADO"
+}
+```
+
+- `ENTREGUE`: só a partir de `EM ROTA`.
+- `CANCELADO`: a partir de `PENDENTE` ou `EM ROTA`. Os itens voltam para o estoque.
+
+A troca considera o status atual, então clicar duas vezes não cancela duas vezes nem devolve o estoque em dobro.
+
+#### GET /reports/payment-methods
+Relatório das formas de pagamento da loja autenticada num período (datas no horário de Brasília).
+
+```http
+GET /reports/payment-methods?startDate=2026-12-01&endDate=2026-12-12
+Authorization: Bearer <jwt>
+```
+
+Resposta:
+
+```json
+{
+  "metodos": [{ "metodo": "PIX", "pedidos": 12, "total": 540.5 }],
+  "porDia": [{ "dia": "2026-12-01", "metodo": "PIX", "pedidos": 3, "total": 120 }],
+  "totalPedidos": 12,
+  "totalVendido": 540.5
+}
+```
+
 ---
 
 ### 5. Gestão de motoboys
@@ -478,10 +536,10 @@ Body:
 ```
 
 #### GET /:slug/motoboys
-Lista os motoboys da loja informada pela slug.
+Lista os motoboys da loja. Requer autenticação, e o slug precisa ser o da própria loja do token.
 
 #### GET /:slug/motoboys-commission
-Gera um relatório agregado de pedidos por motoboy e o total de comissões a receber.
+Gera um relatório agregado por motoboy com o total de comissões a receber. Conta só pedidos `ENTREGUE`. Requer autenticação, com o slug da própria loja.
 
 ---
 
@@ -563,6 +621,8 @@ Campos:
 - abertura
 - fechamento
 - logoStoreUrl
+- taxaEntrega
+- whatsapp
 - role
 
 ### Product
@@ -577,19 +637,37 @@ Campos:
 - unidade
 - fotoUrl
 - active
+- createdAt
+- updatedAt
 
 ### Order
 Campos:
 
 - storeId
+- numeroPedido (sequencial por loja: 1, 2, 3...)
 - idCliente
 - client
 - items
 - PaymentMethod
-- total
+- subtotal
+- taxaEntrega
+- total (subtotal + taxaEntrega)
+- trocoPara
+- observacao
 - status
 - data
 - motoboyId
+- createdAt
+- updatedAt
+
+### Counter
+Contadores sequenciais por loja, usados para gerar o `numeroPedido`. O incremento é atômico: dois pedidos ao mesmo tempo nunca recebem o mesmo número.
+
+Campos:
+
+- storeId
+- nome
+- valor
 
 ### MotoBoys
 Campos:
@@ -616,7 +694,8 @@ Campos:
 - A autenticação suporta cookie HTTP-only e Bearer token; os refresh tokens ficam registrados no MongoDB.
 - Pedidos podem ser vinculados a motoboys ativos da mesma loja e receber comissão por entrega.
 - O despacho muda o pedido de `PENDENTE` para `EM ROTA` e a comissão unitária pode ser consultada no relatório agregado.
-- Os pedidos publicos podem ser criados independemente de autenticação da loja, desde que a loja exista e os produtos sejam válidos.
+- Os pedidos públicos podem ser criados independentemente de autenticação da loja, desde que a loja exista e os produtos sejam válidos.
+- A vitrine pública nunca recebe preço de custo nem estoque; esses dados só saem pela rota autenticada do painel (`GET /products`).
 - Os arquivos de imagem são armazenados no S3 e o link público é salvo no MongoDB junto ao produto.
 
 ## Licença
