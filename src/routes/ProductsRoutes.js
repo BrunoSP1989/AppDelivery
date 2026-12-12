@@ -7,6 +7,8 @@ const { authMiddleware } = require('../middlewares/authMiddleware');
 router.post('/create-product', authMiddleware, ProductController.createProduct);
 // Rota para buscar os produtos da loja
 router.get('/:slug/products', ProductController.getProductsByStore);
+//
+router.get('/products', authMiddleware, ProductController.getProductsByStoreAdmin);
 // Rota para gravar o link da foto
 router.patch('/photo', authMiddleware, ProductController.updateProductPhoto);
 // Rota para atualizar estoque e preço de um produto específico

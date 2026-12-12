@@ -7,14 +7,7 @@ const roundToTwoDecimals = (valor) => {
 };
 
 const LIMITE_BUSCA = 100;
-
-// Texto da busca: aceita só texto (?search=a&search=b vira lista e é ignorada), sem espaços nas
-// pontas e com no máximo LIMITE_BUSCA caracteres
-const textoDeBusca = (valor) =>
-  typeof valor === 'string' ? valor.trim().slice(0, LIMITE_BUSCA) : '';
-
-// Faz o banco procurar o texto exatamente como foi digitado: caracteres como ( ) * + ? [ ]
-// deixam de ser comandos de expressão regular. Evita erro 500 e buscas lentas de propósito (ReDoS).
+const textoDeBusca = (valor) => typeof valor === 'string' ? valor.trim().slice(0, LIMITE_BUSCA) : '';
 const escaparRegex = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 exports.createProduct = async (req, res) => {
@@ -51,11 +44,11 @@ exports.createProduct = async (req, res) => {
               precoVenda: roundToTwoDecimals(precoVenda),
               estoque: roundToTwoDecimals(estoque),
               unidade,
-              fotoUrl,
             },
 
             $setOnInsert: {
-              active: true
+              active: true,
+              fotoUrl: fotoUrl
             },
           },
           upsert: true,
@@ -103,7 +96,8 @@ exports.getProductsByStore = async (req, res) => {
       page,
       limit,
       sort: { createdAt: -1 },
-      lean: true
+      lean: true,
+      select: 'descricao precoVenda unidade fotoUrl'
     };
 
     const query = {
@@ -128,6 +122,49 @@ exports.getProductsByStore = async (req, res) => {
     });
   }
 };
+
+// rota protegida de produtos
+exports.getProductsByStoreAdmin = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { search } = req.query;
+
+    const store = await Stores.findOne({ _id: storeId });
+    if (!store) {
+      return res.status(404).json({ message: 'Loja não encontrada ou inativa.' });
+    }
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 10));
+
+    const options = {
+      page,
+      limit,
+      sort: { createdAt: -1 },
+      lean: true
+    };
+
+    const query = {
+      storeId: store._id
+    };
+    const termo = textoDeBusca(search);
+    if (termo) {
+      query.descricao = { $regex: escaparRegex(termo), $options: 'i' };
+    }
+
+    const result = await Product.paginate(query, options);
+
+    return res.status(200).json({
+      store: { id: store.id, name: store.name },
+      ...result
+    });
+  } catch (error) {
+    console.error('Erro ao buscar produtos da loja:', error);
+    return res.status(500).json({
+      message: 'Erro interno ao buscar os produtos.'
+    });
+  }
+};
+
 
 exports.updateProductPhoto = async (req, res) => {
   try {
