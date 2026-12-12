@@ -100,7 +100,7 @@ exports.getProductsByStore = async (req, res) => {
       sort: { createdAt: -1 },
       lean: true,
       // Vitrine pública: só campos para o cliente, sem custo e estoque
-      select: 'descricao precoVenda unidade fotoUrl'
+      select: 'idProduto descricao precoVenda unidade fotoUrl'
     };
 
     const query = {
