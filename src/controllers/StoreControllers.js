@@ -270,8 +270,7 @@ exports.updateStoreLogo = async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar logo da loja:', error);
     return res.status(500).json({
-      message: 'Erro interno ao atualizar a logo da loja.',
-      error: error.message
+      message: 'Erro interno ao atualizar a logo da loja.'
     });
   }
 };

@@ -37,8 +37,7 @@ exports.getPresignedUploadUrl = async (req, res) => {
   } catch (error) {
     console.error('Erro ao gerar presigned URL:', error);
     return res.status(500).json({
-      message: 'Erro interno ao gerar autorização de upload.',
-      error: error.message
+      message: 'Erro interno ao gerar autorização de upload.'
     });
   }
 };
@@ -78,8 +77,7 @@ exports.getPresignedLogoUploadUrl = async (req, res) => {
   } catch (error) {
     console.error('Erro ao gerar presigned URL da logo:', error);
     return res.status(500).json({
-      message: 'Erro interno ao gerar autorização de upload da logo.',
-      error: error.message
+      message: 'Erro interno ao gerar autorização de upload da logo.'
     });
   }
 };

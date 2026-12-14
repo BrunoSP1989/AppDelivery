@@ -73,8 +73,7 @@ exports.createProduct = async (req, res) => {
   } catch (error) {
     console.error('Erro ao processar lote com bulkWrite:', error);
     return res.status(500).json({
-      message: 'Erro interno ao processar o lote de produtos.',
-      details: error.message
+      message: 'Erro interno ao processar o lote de produtos.'
     });
   }
 };
@@ -204,8 +203,7 @@ exports.updateProductPhoto = async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar foto do produto:', error);
     return res.status(500).json({
-      message: 'Erro interno ao atualizar a foto do produto.',
-      error: error.message
+      message: 'Erro interno ao atualizar a foto do produto.'
     });
   }
 };
@@ -261,8 +259,7 @@ exports.updateSingleStockAndPrice = async (req, res) => {
     }
 
     return res.status(500).json({
-      message: 'Erro interno ao atualizar o produto.',
-      error: error.message
+      message: 'Erro interno ao atualizar o produto.'
     });
   }
 };

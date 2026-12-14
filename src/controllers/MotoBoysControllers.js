@@ -45,8 +45,7 @@ exports.registerMotoBoyByStore = async (req, res) => {
     } catch (error) {
         console.error('Erro ao cadastrar motoboy:', error);
         return res.status(500).json({
-            message: 'Erro interno ao criar o motoboy na loja.',
-            error: error.message
+            message: 'Erro interno ao criar o motoboy na loja.'
         });
     }
 };
@@ -74,8 +73,7 @@ exports.getMotoBoyByStore = async (req, res) => {
     } catch (error) {
         console.error('Erro ao buscar motoboys da loja:', error);
         return res.status(500).json({
-            message: 'Erro interno ao buscar os motoboys da loja.',
-            error: error.message
+            message: 'Erro interno ao buscar os motoboys da loja.'
         });
     }
 };
@@ -142,8 +140,7 @@ exports.getMotoBoysCommissionByStore = async (req, res) => {
     } catch (error) {
         console.error('Erro ao buscar comissão dos motoboys:', error);
         return res.status(500).json({
-            message: 'Erro interno ao buscar as comissões.',
-            error: error.message
+            message: 'Erro interno ao buscar as comissões.'
         });
     }
 };

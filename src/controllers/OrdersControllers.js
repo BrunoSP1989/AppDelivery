@@ -6,6 +6,7 @@ const MotoBoys = require('../models/MotoBoys');
 const Counter = require('../models/Counter');
 
 const LIMITE_OBSERVACAO = 300;
+const FORMAS_PAGAMENTO = Order.schema.path('PaymentMethod').enumValues;
 
 const arredondar = (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
 
@@ -21,6 +22,9 @@ exports.createPublicOrder = async (req, res) => {
         }
         if (!mongoose.Types.ObjectId.isValid(storeId)) {
             return res.status(400).json({ message: 'Loja inválida.' });
+        }
+        if (!FORMAS_PAGAMENTO.includes(PaymentMethod)) {
+            return res.status(400).json({ message: 'Forma de pagamento inválida.' });
         }
         if (observacao !== undefined && observacao !== null && typeof observacao !== 'string') {
             return res.status(400).json({ message: 'Observação inválida.' });
@@ -188,8 +192,7 @@ exports.createPublicOrder = async (req, res) => {
     } catch (error) {
         console.error('Erro na criação do pedido:', error);
         return res.status(500).json({
-            message: 'Erro ao processar o pedido.',
-            error: error.message
+            message: 'Erro ao processar o pedido.'
         });
     }
 };
@@ -228,8 +231,7 @@ exports.getOrdersByStore = async (req, res) => {
     } catch (error) {
         console.error('Erro ao buscar pedidos:', error);
         return res.status(500).json({
-            message: 'Erro ao buscar pedidos.',
-            error: error.message
+            message: 'Erro ao buscar pedidos.'
         });
     }
 };
@@ -279,8 +281,7 @@ exports.assignMotoBoyToOrder = async (req, res) => {
     } catch (error) {
         console.error('Erro ao vincular motoboy ao pedido:', error);
         return res.status(500).json({
-            message: 'Erro interno ao vincular motoboy ao pedido.',
-            error: error.message
+            message: 'Erro interno ao vincular motoboy ao pedido.'
         });
     }
 };
@@ -343,8 +344,7 @@ exports.updateOrderStatus = async (req, res) => {
     } catch (error) {
         console.error('Erro ao atualizar status do pedido:', error);
         return res.status(500).json({
-            message: 'Erro interno ao atualizar o status do pedido.',
-            error: error.message
+            message: 'Erro interno ao atualizar o status do pedido.'
         });
     }
 };
@@ -425,8 +425,7 @@ exports.getPaymentMethodsReport = async (req, res) => {
     } catch (error) {
         console.error('Erro ao gerar relatório de pagamentos:', error);
         return res.status(500).json({
-            message: 'Erro ao gerar o relatório de formas de pagamento.',
-            error: error.message
+            message: 'Erro ao gerar o relatório de formas de pagamento.'
         });
     }
 };
