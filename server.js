@@ -26,6 +26,26 @@ app.use('/', StoreRoutes);
 app.use('/', OrdersRoutes);
 app.use('/', UploadRoutes);
 app.use('/', MotoBoysRoutes);
+app.use((err, req, res, next) => {
+  // Resposta já começou: não dá para mudar o status
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  // Exemplo de um caso: JSON malformado
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'JSON inválido.' });
+  }
+
+  // TODO: caso do corpo acima do limite ('entity.too.large' → 413)
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Corpo da requisição acima do limite.' });
+  }
+
+  // Qualquer outro erro: detalhes só no log, resposta genérica
+  console.error('Erro não tratado:', err);
+  return res.status(500).json({ message: 'Erro interno do servidor.' });
+});
 
 const PORT = process.env.PORT;
 
