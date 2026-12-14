@@ -7,6 +7,17 @@ const Counter = require('../models/Counter');
 
 const LIMITE_OBSERVACAO = 300;
 const FORMAS_PAGAMENTO = Order.schema.path('PaymentMethod').enumValues;
+// Status de origem permitidos para cada novo status
+const TRANSICOES_STATUS = {
+    ENTREGUE: ['EM ROTA'],
+    CANCELADO: ['PENDENTE', 'EM ROTA']
+};
+// Converte 'AAAA-MM-DD' no início do dia em Brasília (UTC-3)
+function parseDataBrasil(valor) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;
+    const data = new Date(`${valor}T00:00:00-03:00`);
+    return Number.isNaN(data.getTime()) ? null : data;
+}
 
 const arredondar = (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
 
@@ -285,11 +296,6 @@ exports.assignMotoBoyToOrder = async (req, res) => {
         });
     }
 };
-// Status de origem permitidos para cada novo status
-const TRANSICOES_STATUS = {
-    ENTREGUE: ['EM ROTA'],
-    CANCELADO: ['PENDENTE', 'EM ROTA']
-};
 
 exports.updateOrderStatus = async (req, res) => {
     try {
@@ -348,13 +354,6 @@ exports.updateOrderStatus = async (req, res) => {
         });
     }
 };
-
-// Converte 'AAAA-MM-DD' no início do dia em Brasília (UTC-3)
-function parseDataBrasil(valor) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;
-    const data = new Date(`${valor}T00:00:00-03:00`);
-    return Number.isNaN(data.getTime()) ? null : data;
-}
 
 exports.getPaymentMethodsReport = async (req, res) => {
     try {
