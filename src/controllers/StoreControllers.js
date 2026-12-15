@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const Store = require('../models/Stores');
+const RefreshToken = require('../models/RefreshToken');
 
 exports.registerStore = async (req, res) => {
   try {
@@ -148,6 +149,13 @@ exports.updatePasswordStoreById = async (req, res) => {
     if (!updatedStore) {
       return res.status(404).json({ message: 'Loja não encontrada.' });
     }
+
+    // Encerra as outras sessões; mantém a de quem trocou a senha
+    const sessaoAtual = req.cookies?.refresh_token;
+    await RefreshToken.deleteMany({
+      storeId,
+      ...(typeof sessaoAtual === 'string' && { refreshToken: { $ne: sessaoAtual } })
+    });
 
     return res.status(200).json({
       message: 'Senha da loja atualizada com sucesso!',
