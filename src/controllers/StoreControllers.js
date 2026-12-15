@@ -3,16 +3,42 @@ const Store = require('../models/Stores');
 
 exports.registerStore = async (req, res) => {
   try {
-    const { email, cnpj, idCliente, fantasia, address, password, slug, abertura, fechamento } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ message: 'E-mail e senha são obrigatórios.' });
+    const { email, cnpj, idCliente, fantasia, address, password, slug, abertura, fechamento } = req.body || {};
+    if (typeof email !== 'string'
+      || typeof cnpj !== 'string'
+      || typeof idCliente !== 'string'
+      || typeof fantasia !== 'string'
+      || typeof address !== 'string'
+      || typeof password !== 'string'
+      || typeof slug !== 'string') {
+      return res.status(400).json({ message: 'Todos os campos obrigatórios devem ser preenchidos.' });
     }
 
-    const storeExists = await Store.findOne({ email, idCliente });
+    // Valores tratados: usados na validação, na busca e na gravação
+    const dados = {
+      email: email.trim().toLowerCase(),
+      cnpj: cnpj.trim(),
+      idCliente: idCliente.trim(),
+      fantasia: fantasia.trim(),
+      address: address.trim(),
+      slug: slug.trim().toLowerCase()
+    };
+    if (!password || Object.values(dados).some((valor) => !valor)) {
+      return res.status(400).json({ message: 'E-mail, senha, CNPJ, ID do cliente, fantasia, endereço e slug são obrigatórios.' });
+    }
+
+    const storeExists = await Store.findOne({
+      $or: [
+        { email: dados.email },
+        { idCliente: dados.idCliente },
+        { cnpj: dados.cnpj },
+        { slug: dados.slug }
+      ]
+    });
     if (storeExists) {
-      return res.status(400).json({ message: 'Este e-mail ou ID do cliente já está cadastrado.' });
+      return res.status(409).json({ message: 'E-mail, CNPJ, ID do cliente ou slug já cadastrado.' });
     }
+
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
     const GeneratorPasswordSync = Array.from({ length: 20 },
@@ -25,15 +51,10 @@ exports.registerStore = async (req, res) => {
 
 
     const newStore = new Store({
-      email,
-      cnpj,
-      idCliente,
-      fantasia,
-      address,
+      ...dados,
       password: hashedPassword,
       passwordSync: hashedPasswordSync,
       active: true,
-      slug,
       abertura,
       fechamento,
       // Loja é sempre 'manager', nunca 'admin'
@@ -54,6 +75,13 @@ exports.registerStore = async (req, res) => {
     });
 
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: 'E-mail, CNPJ, ID do cliente ou slug já cadastrado.' });
+    }
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ message: 'Dados inválidos. Confira o slug e os horários.' });
+    }
+    console.error('Erro ao criar a loja:', error);
     return res.status(500).json({ message: 'Erro interno ao criar a loja.' });
   }
 };
@@ -120,6 +148,7 @@ exports.updatePasswordStoreById = async (req, res) => {
     if (!updatedStore) {
       return res.status(404).json({ message: 'Loja não encontrada.' });
     }
+
     return res.status(200).json({
       message: 'Senha da loja atualizada com sucesso!',
       store: {
@@ -138,7 +167,7 @@ exports.updateStatusStore = async (req, res) => {
   try {
     const { id: storeId } = req.user;
     const { active } = req.body || {};
-    
+
     if (typeof active !== 'boolean') {
       return res.status(400).json({ message: 'Informe se a loja está aberta (true) ou fechada (false)' });
     }

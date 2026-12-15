@@ -8,6 +8,7 @@ const storeSchema = new mongoose.Schema({
   },
   cnpj: {
     type: String,
+    unique: true,
     required: true
   },
   idCliente: {
@@ -36,6 +37,9 @@ const storeSchema = new mongoose.Schema({
   },
   slug: {
     type: String,
+    lowercase: true,
+    unique: true,
+    match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
     required: true,
   },
   abertura: {
