@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const Store = require('../models/Stores');
 const RefreshToken = require('../models/RefreshToken');
@@ -27,6 +28,9 @@ exports.registerStore = async (req, res) => {
     if (!password || Object.values(dados).some((valor) => !valor)) {
       return res.status(400).json({ message: 'E-mail, senha, CNPJ, ID do cliente, fantasia, endereço e slug são obrigatórios.' });
     }
+    if (password.length < 6) {
+      return res.status(400).json({ message: 'A nova senha deve ter pelo menos 6 caracteres.' });
+    }
 
     const storeExists = await Store.findOne({
       $or: [
@@ -43,7 +47,7 @@ exports.registerStore = async (req, res) => {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
     const GeneratorPasswordSync = Array.from({ length: 20 },
-      () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      () => chars[crypto.randomInt(chars.length)]).join('');
 
     const passwordSync = GeneratorPasswordSync;
     const salt = await bcrypt.genSalt(10);
