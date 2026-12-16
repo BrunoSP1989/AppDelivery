@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
-const authRoutes = require('./src/routes/AuthRoutes');
+const AuthRoutes = require('./src/routes/AuthRoutes');
 const AdminRoutes = require('./src/routes/AdminRoutes');
 const ProductsRoutes = require('./src/routes/ProductsRoutes');
 const StoreRoutes = require('./src/routes/StoresRoutes');
@@ -19,7 +19,7 @@ aplicarSeguranca(app);
 app.use(cookieParser());
 app.use(express.json({ limit: '5mb' }));
 
-app.use('/', authRoutes);
+app.use('/', AuthRoutes);
 app.use('/', AdminRoutes);
 app.use('/', ProductsRoutes);
 app.use('/', StoreRoutes);
