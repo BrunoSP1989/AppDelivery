@@ -29,7 +29,7 @@ exports.registerStore = async (req, res) => {
       return res.status(400).json({ message: 'E-mail, senha, CNPJ, ID do cliente, fantasia, endereço e slug são obrigatórios.' });
     }
     if (password.length < 6) {
-      return res.status(400).json({ message: 'A nova senha deve ter pelo menos 6 caracteres.' });
+      return res.status(400).json({ message: 'A senha deve ter pelo menos 6 caracteres.' });
     }
 
     const storeExists = await Store.findOne({
