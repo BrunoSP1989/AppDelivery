@@ -470,6 +470,7 @@ Body:
 }
 ```
 
+- `client`: `nome`, `telefone`, `endereco`, `numero`, `bairro`, `cidade` e `estado` são obrigatórios, em texto e não só com espaços; `cep` é opcional, também em texto. Se algo estiver errado, a resposta é 400.
 - `trocoPara` (opcional, só para `DINHEIRO`): valor que o cliente vai entregar; deve ser maior ou igual ao total.
 - `observacao` (opcional): até 300 caracteres.
 - Produto com preço de venda zero, negativo ou inválido é recusado com 400, sem alterar o estoque.

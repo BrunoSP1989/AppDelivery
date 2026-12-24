@@ -21,15 +21,38 @@ function parseDataBrasil(valor) {
 
 const arredondar = (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100;
 
+const CAMPOS_CLIENTE = ['nome', 'telefone', 'endereco', 'numero', 'bairro', 'cidade', 'estado'];
+// Devolve os dados do cliente sem espaços nas pontas, ou a mensagem de erro
+function validarCliente(client) {
+    if (!client || typeof client !== 'object' || Array.isArray(client)) {
+        return { erro: 'Dados do cliente inválidos.' };
+    }
+    const cliente = {};
+    for (const campo of CAMPOS_CLIENTE) {
+        const valor = client[campo];
+        // Confere o tipo antes do trim: número ou campo ausente quebraria aqui
+        if (typeof valor !== 'string' || !valor.trim()) {
+            return { erro: `Preencha o campo ${campo} do cliente.` };
+        }
+        cliente[campo] = valor.trim();
+    }
+    // CEP é opcional, mas precisa ser texto
+    const cep = client.cep ?? '';
+    if (typeof cep !== 'string') return { erro: 'CEP inválido.' };
+    cliente.cep = cep.trim();
+    return { cliente };
+}
+
 exports.createPublicOrder = async (req, res) => {
     try {
-        const { storeId, items, client, PaymentMethod, trocoPara, observacao } = req.body;
+        const { storeId, items, client, PaymentMethod, trocoPara, observacao } = req.body || {};
 
-        if (!storeId || !Array.isArray(items) || items.length === 0 || !client
-            || !client.nome || !client.telefone || !client.endereco
-            || !client.numero || !client.bairro
-            || !client.cidade || !client.estado || !PaymentMethod) {
+        if (!storeId || !Array.isArray(items) || items.length === 0 || !client || !PaymentMethod) {
             return res.status(400).json({ message: 'Dados incompletos.' });
+        }
+        const { erro: erroCliente, cliente } = validarCliente(client);
+        if (erroCliente) {
+            return res.status(400).json({ message: erroCliente });
         }
         if (!mongoose.Types.ObjectId.isValid(storeId)) {
             return res.status(400).json({ message: 'Loja inválida.' });
@@ -161,16 +184,7 @@ exports.createPublicOrder = async (req, res) => {
                 idCliente: store.idCliente,
                 numeroPedido,
                 items: orderItems,
-                client: {
-                    nome: client.nome,
-                    telefone: client.telefone,
-                    endereco: client.endereco,
-                    numero: client.numero,
-                    bairro: client.bairro,
-                    cidade: client.cidade,
-                    estado: client.estado,
-                    cep: client.cep || ''
-                },
+                client: cliente,
                 PaymentMethod,
                 subtotal,
                 taxaEntrega,
@@ -201,6 +215,11 @@ exports.createPublicOrder = async (req, res) => {
         });
 
     } catch (error) {
+        // Rede de segurança: dado que passou pelas checagens e o modelo recusou
+        if (error.name === 'ValidationError') {
+            console.error('Pedido recusado pelo modelo:', error);
+            return res.status(400).json({ message: 'Dados do pedido inválidos.' });
+        }
         console.error('Erro na criação do pedido:', error);
         return res.status(500).json({
             message: 'Erro ao processar o pedido.'
