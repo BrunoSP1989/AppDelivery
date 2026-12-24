@@ -29,6 +29,7 @@ test('requisição sem corpo ou com {} volta 400 e não grava', async () => {
     updateDeliveryFee: lojas.updateDeliveryFee,
     updateWhatsapp: lojas.updateWhatsapp,
     updateMessage: lojas.updateMessage,
+    updateFreeDelivery: lojas.updateFreeDelivery,
     updateStoreLogo: lojas.updateStoreLogo,
     updateProductPhoto: produtos.updateProductPhoto,
     getPresignedUploadUrl: uploads.getPresignedUploadUrl,
@@ -63,6 +64,18 @@ test('WhatsApp: grava só os dígitos com 55, e "" remove o número', async () =
   assert.equal(gravado.whatsapp, '5511999999999');
   assert.equal((await chamar(lojas.updateWhatsapp, { whatsapp: '' })).status, 200);
   assert.equal(gravado.whatsapp, null);
+});
+
+test('entrega grátis: aceita valor maior que zero, e null desativa', async () => {
+  for (const valor of [50, 49.9, null]) {
+    assert.equal((await chamar(lojas.updateFreeDelivery, { entregaGratisAcima: valor })).status, 200);
+    assert.equal(gravado.entregaGratisAcima, valor);
+  }
+  gravado = null;
+  for (const valor of [0, -1, 'abc', '', true]) {
+    assert.equal((await chamar(lojas.updateFreeDelivery, { entregaGratisAcima: valor })).status, 400);
+    assert.equal(gravado, null);
+  }
 });
 
 test('mensagem da vitrine: grava o texto, "" remove e o limite é 300', async () => {

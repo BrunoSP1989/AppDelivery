@@ -55,6 +55,11 @@ const storeSchema = new mongoose.Schema({
     min: 0,
     set: (valor) => Math.round((Number(valor) + Number.EPSILON) * 100) / 100
   },
+  // Entrega grátis quando os produtos somam este valor ou mais. null = sem entrega grátis
+  entregaGratisAcima: {
+    type: Number,
+    default: null
+  },
   // Só dígitos, com DDI e DDD (ex.: 5511999999999)
   whatsapp: {
     type: String,

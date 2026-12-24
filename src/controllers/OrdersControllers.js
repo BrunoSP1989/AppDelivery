@@ -5,6 +5,7 @@ const Order = require('../models/Orders');
 const MotoBoys = require('../models/MotoBoys');
 const Counter = require('../models/Counter');
 const { lerPrecoVenda } = require('../utils/precos');
+const { calcularTaxaEntrega } = require('../utils/entrega');
 
 const LIMITE_OBSERVACAO = 300;
 const FORMAS_PAGAMENTO = Order.schema.path('PaymentMethod').enumValues;
@@ -128,7 +129,7 @@ exports.createPublicOrder = async (req, res) => {
         }
 
         const subtotal = arredondar(calculatedTotal);
-        const taxaEntrega = arredondar(store.taxaEntrega || 0);
+        const taxaEntrega = arredondar(calcularTaxaEntrega(store, subtotal));
         const total = arredondar(subtotal + taxaEntrega);
 
         // Troco: só em DINHEIRO e opcional

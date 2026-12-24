@@ -300,6 +300,15 @@ Define a taxa de entrega da loja autenticada, somada ao total de cada pedido. Us
 }
 ```
 
+#### PATCH /store/free-delivery
+Define a partir de que valor o pedido tem entrega grátis na loja autenticada. A conta usa a soma dos produtos, sem a taxa: com `50`, um pedido de R$ 50,00 ou mais sai com `taxaEntrega` 0. Envie `null` para desativar. Precisa ser maior que zero; senão, a resposta é 400. O valor é público: volta em `GET /store/:slug`.
+
+```json
+{
+  "entregaGratisAcima": 50
+}
+```
+
 #### PATCH /store/whatsapp
 Define o WhatsApp de contato da loja autenticada, mostrado ao cliente depois que ele finaliza o pedido. Aceita qualquer formato com DDD (`"(11) 99999-9999"`, `"+55 11 99999-9999"`) e grava só os dígitos com o código do país (`5511999999999`). Envie `""` para remover.
 
@@ -660,6 +669,7 @@ Campos:
 - fechamento
 - logoStoreUrl
 - taxaEntrega
+- entregaGratisAcima
 - whatsapp
 - mensagem
 - role

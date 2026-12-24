@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const Store = require('../models/Stores');
 const RefreshToken = require('../models/RefreshToken');
 const { normalizarCnpj, cnpjValido } = require('../utils/cnpj');
+const { lerPrecoVenda } = require('../utils/precos');
 
 const LIMITE_MENSAGEM = 300;
 
@@ -120,6 +121,7 @@ exports.getStoreBySlug = async (req, res) => {
         fechamento: store.fechamento,
         slug: store.slug,
         taxaEntrega: store.taxaEntrega || 0,
+        entregaGratisAcima: store.entregaGratisAcima || null,
         whatsapp: store.whatsapp || null,
         logoStoreUrl: store.logoStoreUrl || null,
         mensagem: store.mensagem || ''
@@ -243,6 +245,37 @@ exports.updateDeliveryFee = async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar taxa de entrega:', error);
     return res.status(500).json({ message: 'Erro interno ao atualizar a taxa de entrega.' });
+  }
+};
+
+// Valor do pedido para entrega grátis. null desativa
+exports.updateFreeDelivery = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { entregaGratisAcima } = req.body || {};
+
+    // Mesma regra do preço de venda: número maior que zero
+    const valor = entregaGratisAcima === null ? null : lerPrecoVenda(entregaGratisAcima);
+    if (valor === null && entregaGratisAcima !== null) {
+      return res.status(400).json({ message: 'Informe um valor maior que zero, ou null para desativar a entrega grátis.' });
+    }
+
+    const updatedStore = await Store.findByIdAndUpdate(
+      storeId,
+      { $set: { entregaGratisAcima: valor } },
+      { new: true }
+    );
+    if (!updatedStore) {
+      return res.status(404).json({ message: 'Loja não encontrada.' });
+    }
+
+    return res.status(200).json({
+      message: valor ? 'Entrega grátis atualizada!' : 'Entrega grátis desativada.',
+      store: { id: updatedStore._id, entregaGratisAcima: updatedStore.entregaGratisAcima }
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar a entrega grátis:', error);
+    return res.status(500).json({ message: 'Erro interno ao atualizar a entrega grátis.' });
   }
 };
 

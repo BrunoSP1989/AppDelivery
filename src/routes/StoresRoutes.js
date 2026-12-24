@@ -14,6 +14,8 @@ router.get('/store/:slug', StoreController.getStoreBySlug);
 router.patch('/store/status', authMiddleware, StoreController.updateStatusStore);
 // Define a taxa de entrega
 router.patch('/store/delivery-fee', authMiddleware, StoreController.updateDeliveryFee);
+// Define o valor do pedido para entrega grátis
+router.patch('/store/free-delivery', authMiddleware, StoreController.updateFreeDelivery);
 // Define o WhatsApp
 router.patch('/store/whatsapp', authMiddleware, StoreController.updateWhatsapp);
 // Define a mensagem da vitrine

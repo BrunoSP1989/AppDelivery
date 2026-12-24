@@ -50,6 +50,24 @@ test('pedido válido: soma a taxa, baixa o estoque e tira os espaços do nome', 
   assert.equal(salvo.client.nome, 'Ana');
 });
 
+test('entrega grátis: vale a partir do valor da loja, sem contar a taxa', async () => {
+  // Pedido de 2 x R$ 10,00 = R$ 20,00, com taxa de R$ 5,00
+  const casos = [
+    { minimo: 20, taxa: 0, total: 20 },     // exatamente o valor: grátis
+    { minimo: 15, taxa: 0, total: 20 },
+    { minimo: 20.01, taxa: 5, total: 25 },  // faltou 1 centavo
+    { minimo: 25, taxa: 5, total: 25 },     // a taxa não ajuda a chegar no valor
+    { minimo: null, taxa: 5, total: 25 }    // loja sem entrega grátis
+  ];
+  for (const { minimo, taxa, total } of casos) {
+    loja.entregaGratisAcima = minimo;
+    const { corpo } = await chamar(createPublicOrder, pedido());
+    assert.equal(corpo.taxaEntrega, taxa, `mínimo ${minimo}`);
+    assert.equal(corpo.total, total);
+    assert.equal(salvo.taxaEntrega, taxa);
+  }
+});
+
 test('pedido sem corpo ou sem dados do cliente é recusado', async () => {
   await deveRecusar(undefined);
   for (const client of [null, [], [1], 'texto', {}]) await deveRecusar(pedido({ client }));
