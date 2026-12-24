@@ -1,14 +1,6 @@
 const Stores = require('../models/Stores');
 const Product = require('../models/Products');
-
-// Devolve o número arredondado, ou null se o valor for inválido.
-// Confere o tipo antes: Number(null) e Number('') dariam 0
-const lerNumero = (valor) => {
-  const tipoAceito = typeof valor === 'number' || (typeof valor === 'string' && valor.trim() !== '');
-  if (!tipoAceito) return null;
-  const num = Math.round(Number(valor) * 100) / 100;
-  return Number.isFinite(num) ? num : null;
-};
+const { lerPrecoVenda, lerPrecoCusto, lerEstoque } = require('../utils/precos');
 
 // Confere um item da carga: devolve os números prontos ou o motivo da recusa
 const validarItemCarga = (item) => {
@@ -16,16 +8,16 @@ const validarItemCarga = (item) => {
   if (typeof id !== 'number' && (typeof id !== 'string' || !id.trim())) {
     return { motivo: 'ID do produto ausente ou inválido.' };
   }
-  const precoVenda = lerNumero(item.precoVenda);
-  if (precoVenda === null || precoVenda <= 0) {
+  const precoVenda = lerPrecoVenda(item.precoVenda);
+  if (precoVenda === null) {
     return { motivo: 'Preço de venda inválido: deve ser maior que zero.' };
   }
   // Custo e estoque não enviados valem 0
-  const precoCusto = lerNumero(item.precoCusto ?? 0);
-  if (precoCusto === null || precoCusto < 0) {
+  const precoCusto = lerPrecoCusto(item.precoCusto ?? 0);
+  if (precoCusto === null) {
     return { motivo: 'Preço de custo inválido.' };
   }
-  const estoque = lerNumero(item.estoque ?? 0);
+  const estoque = lerEstoque(item.estoque ?? 0);
   if (estoque === null) {
     return { motivo: 'Estoque inválido.' };
   }
@@ -258,22 +250,21 @@ exports.updateSingleStockAndPrice = async (req, res) => {
 
     const updateFields = {};
     if (precoCusto !== undefined) {
-      const custo = lerNumero(precoCusto);
-      if (custo === null || custo < 0) {
+      const custo = lerPrecoCusto(precoCusto);
+      if (custo === null) {
         return res.status(400).json({ message: 'Informe um preço de custo válido (0 ou maior).' });
       }
       updateFields.precoCusto = custo;
     }
     if (precoVenda !== undefined) {
-      const venda = lerNumero(precoVenda);
-      if (venda === null || venda <= 0) {
+      const venda = lerPrecoVenda(precoVenda);
+      if (venda === null) {
         return res.status(400).json({ message: 'Informe um preço de venda válido, maior que zero.' });
       }
       updateFields.precoVenda = venda;
     }
     if (estoque !== undefined) {
-      // Estoque pode ficar negativo (decisão de negócio)
-      const quantidade = lerNumero(estoque);
+      const quantidade = lerEstoque(estoque);
       if (quantidade === null) {
         return res.status(400).json({ message: 'Informe um estoque válido.' });
       }

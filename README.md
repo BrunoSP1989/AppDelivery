@@ -270,7 +270,7 @@ O `cnpj` pode vir com ou sem pontuação e é gravado sem ela, com as letras em 
 A resposta retorna o identificador da loja, dados principais e uma senha temporária gerada para uso de sincronização.
 
 #### GET /store/:slug
-Busca uma loja pela slug. A resposta inclui `logoStoreUrl` (ou `null` quando a loja ainda não tem logo).
+Busca uma loja pela slug. A resposta inclui `logoStoreUrl` (ou `null` quando a loja ainda não tem logo). O e-mail **não** é enviado: a rota é pública e ele é o login do painel.
 
 #### PATCH /store/update-password
 Atualiza a senha da loja autenticada.

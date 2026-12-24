@@ -4,6 +4,7 @@ const Product = require('../models/Products');
 const Order = require('../models/Orders');
 const MotoBoys = require('../models/MotoBoys');
 const Counter = require('../models/Counter');
+const { lerPrecoVenda } = require('../utils/precos');
 
 const LIMITE_OBSERVACAO = 300;
 const FORMAS_PAGAMENTO = Order.schema.path('PaymentMethod').enumValues;
@@ -109,8 +110,8 @@ exports.createPublicOrder = async (req, res) => {
                     message: `Produto não encontrado ou indisponível: ID ${idString}`
                 });
             }
-            const precoUnit = Number(produto.precoVenda);
-            if (produto.precoVenda === undefined || produto.precoVenda === null || isNaN(precoUnit) || precoUnit <= 0) {
+            const precoUnit = lerPrecoVenda(produto.precoVenda);
+            if (precoUnit === null) {
                 return res.status(400).json({
                     message: `O produto ID ${idString} (${produto.descricao}) não possui um preço de venda válido cadastrado.`
                 });

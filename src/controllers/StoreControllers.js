@@ -110,7 +110,6 @@ exports.getStoreBySlug = async (req, res) => {
     return res.status(200).json({
       store: {
         id: store._id,
-        email: store.email,
         cnpj: store.cnpj,
         fantasia: store.fantasia,
         address: store.address,
