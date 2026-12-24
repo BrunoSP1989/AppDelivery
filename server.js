@@ -32,12 +32,12 @@ app.use((err, req, res, next) => {
     return next(err);
   }
 
-  // Exemplo de um caso: JSON malformado
+  // JSON malformado
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ message: 'JSON inválido.' });
   }
 
-  // TODO: caso do corpo acima do limite ('entity.too.large' → 413)
+  // Corpo acima do limite
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ message: 'Corpo da requisição acima do limite.' });
   }

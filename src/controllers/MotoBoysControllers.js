@@ -5,10 +5,16 @@ const Orders = require('../models/Orders')
 exports.registerMotoBoyByStore = async (req, res) => {
     try {
         const { id: storeId } = req.user;
-        const { name, commission } = req.body;
+        const { name, commission } = req.body || {};
 
-        if (!name || commission === undefined || commission === null) {
+        if (typeof name !== 'string' || !name.trim() || commission === undefined || commission === null || commission === '') {
             return res.status(400).json({ message: 'Nome e comissão são obrigatórios.' });
+        }
+        // Confere o tipo antes: Number(true) e Number([]) virariam 1 e 0
+        const comissaoNumerica = ['number', 'string'].includes(typeof commission)
+            && String(commission).trim() !== '' && Number.isFinite(Number(commission));
+        if (!comissaoNumerica) {
+            return res.status(400).json({ message: 'Informe uma comissão válida.' });
         }
 
         const store = await Store.findById(storeId);
@@ -43,6 +49,11 @@ exports.registerMotoBoyByStore = async (req, res) => {
         });
 
     } catch (error) {
+        // Ex.: comissão negativa. Usa a mensagem definida no modelo
+        if (error.name === 'ValidationError') {
+            const [primeiroErro] = Object.values(error.errors);
+            return res.status(400).json({ message: primeiroErro?.message || 'Dados do motoboy inválidos.' });
+        }
         console.error('Erro ao cadastrar motoboy:', error);
         return res.status(500).json({
             message: 'Erro interno ao criar o motoboy na loja.'

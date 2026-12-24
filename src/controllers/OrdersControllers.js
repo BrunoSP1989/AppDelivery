@@ -270,7 +270,7 @@ exports.assignMotoBoyToOrder = async (req, res) => {
     try {
         const { id: storeId } = req.user;
         const { orderId } = req.params;
-        const { motoboyId } = req.body;
+        const { motoboyId } = req.body || {};
 
         if (!mongoose.Types.ObjectId.isValid(orderId) || !mongoose.Types.ObjectId.isValid(motoboyId)) {
             return res.status(400).json({ message: 'Identificador de pedido ou motoboy inválido.' });
@@ -320,7 +320,7 @@ exports.updateOrderStatus = async (req, res) => {
     try {
         const { id: storeId } = req.user;
         const { orderId } = req.params;
-        const { status } = req.body;
+        const { status } = req.body || {};
 
         if (!mongoose.Types.ObjectId.isValid(orderId)) {
             return res.status(400).json({ message: 'Identificador de pedido inválido.' });

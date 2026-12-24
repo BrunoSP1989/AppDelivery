@@ -120,6 +120,7 @@ exports.getStoreBySlug = async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Erro ao buscar a loja:', error);
     return res.status(500).json({ message: 'Erro interno ao buscar a loja.' });
   }
 };
@@ -171,6 +172,7 @@ exports.updatePasswordStoreById = async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Erro ao trocar a senha da loja:', error);
     return res.status(500).json({ message: 'Erro interno ao atualizar a loja.' });
   }
 };
@@ -199,6 +201,7 @@ exports.updateStatusStore = async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Erro ao atualizar o status da loja:', error);
     return res.status(500).json({ message: 'Erro interno ao atualizar o status da loja.' });
   }
 };
@@ -206,7 +209,7 @@ exports.updateStatusStore = async (req, res) => {
 exports.updateDeliveryFee = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { taxaEntrega } = req.body;
+    const { taxaEntrega } = req.body || {};
 
     const valor = Number(taxaEntrega);
     if (taxaEntrega === undefined || taxaEntrega === null || taxaEntrega === ''
@@ -241,9 +244,10 @@ exports.updateDeliveryFee = async (req, res) => {
 exports.updateWhatsapp = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { whatsapp } = req.body;
+    const { whatsapp } = req.body || {};
 
-    if (whatsapp !== undefined && whatsapp !== null && typeof whatsapp !== 'string') {
+    // Campo ausente é erro: só "" ou null removem o número
+    if (whatsapp !== null && typeof whatsapp !== 'string') {
       return res.status(400).json({ message: 'WhatsApp inválido.' });
     }
 
@@ -281,9 +285,9 @@ exports.updateWhatsapp = async (req, res) => {
 exports.updateStoreLogo = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { logoStoreUrl } = req.body;
+    const { logoStoreUrl } = req.body || {};
 
-    if (!logoStoreUrl) {
+    if (!logoStoreUrl || typeof logoStoreUrl !== 'string') {
       return res.status(400).json({
         message: 'logoStoreUrl é obrigatório.'
       });

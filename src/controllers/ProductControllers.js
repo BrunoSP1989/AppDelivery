@@ -210,9 +210,9 @@ exports.getProductsByStoreAdmin = async (req, res) => {
 exports.updateProductPhoto = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { idProduto, fotoUrl } = req.body;
+    const { idProduto, fotoUrl } = req.body || {};
 
-    if (!idProduto || !fotoUrl) {
+    if (!idProduto || !fotoUrl || typeof fotoUrl !== 'string') {
       return res.status(400).json({
         message: 'idProduto e fotoUrl são obrigatórios.'
       });

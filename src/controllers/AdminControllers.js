@@ -4,9 +4,9 @@ const Admin = require('../models/Admin');
 
 exports.registerAdmin = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return res.status(400).json({ message: 'E-mail e senha são obrigatórios.' });
     }
 
@@ -36,6 +36,7 @@ exports.registerAdmin = async (req, res) => {
     });
 
   } catch (error) {
+    console.error('Erro ao criar o administrador:', error);
     return res.status(500).json({ message: 'Erro interno ao criar o administrador.' });
   }
 };

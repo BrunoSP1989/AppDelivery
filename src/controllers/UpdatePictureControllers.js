@@ -5,7 +5,7 @@ const s3Client = require('../config/s3');
 exports.getPresignedUploadUrl = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { idProduto, fileType } = req.body;
+    const { idProduto, fileType } = req.body || {};
 
     if (!idProduto || !fileType) {
       return res.status(400).json({
@@ -45,7 +45,7 @@ exports.getPresignedUploadUrl = async (req, res) => {
 exports.getPresignedLogoUploadUrl = async (req, res) => {
   try {
     const { id: storeId } = req.user;
-    const { fileType } = req.body;
+    const { fileType } = req.body || {};
 
     if (!fileType) {
       return res.status(400).json({
