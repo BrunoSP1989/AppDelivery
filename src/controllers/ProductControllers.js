@@ -238,6 +238,41 @@ exports.updateProductPhoto = async (req, res) => {
     });
   }
 };
+
+// Ativa ou desativa: produto inativo some da vitrine e não entra em pedido
+exports.updateProductStatus = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { id } = req.params;
+    const { active } = req.body || {};
+
+    if (typeof active !== 'boolean') {
+      return res.status(400).json({ message: 'Informe se o produto está ativo (true) ou inativo (false).' });
+    }
+
+    // Filtra pela loja do token: não altera produto de outra loja
+    const produtoAtualizado = await Product.findOneAndUpdate(
+      { _id: id, storeId },
+      { $set: { active } },
+      { new: true }
+    );
+    if (!produtoAtualizado) {
+      return res.status(404).json({ message: 'Produto não encontrado para esta loja.' });
+    }
+
+    return res.status(200).json({
+      message: active ? 'Produto ativado.' : 'Produto desativado.',
+      produto: produtoAtualizado
+    });
+  } catch (error) {
+    if (error.name === 'CastError') {
+      return res.status(400).json({ message: 'O formato do ID do produto é inválido.' });
+    }
+    console.error('Erro ao ativar ou desativar o produto:', error);
+    return res.status(500).json({ message: 'Erro interno ao atualizar o produto.' });
+  }
+};
+
 exports.updateSingleStockAndPrice = async (req, res) => {
   try {
     const { id: storeId } = req.user;

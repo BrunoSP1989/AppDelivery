@@ -13,5 +13,7 @@ router.get('/products', authMiddleware, ProductController.getProductsByStoreAdmi
 router.patch('/photo', authMiddleware, ProductController.updateProductPhoto);
 // Atualiza estoque e preço
 router.patch('/:id/update-stock-price', authMiddleware, ProductController.updateSingleStockAndPrice);
+// Ativa ou desativa o produto
+router.patch('/products/:id/active', authMiddleware, ProductController.updateProductStatus);
 
 module.exports = router;

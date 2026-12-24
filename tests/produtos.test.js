@@ -1,9 +1,9 @@
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert');
-const { chamar } = require('./apoio');
+const { ID, chamar } = require('./apoio');
 const Product = require('../src/models/Products');
 const Store = require('../src/models/Stores');
-const { createProduct, updateSingleStockAndPrice } = require('../src/controllers/ProductControllers');
+const { createProduct, updateSingleStockAndPrice, updateProductStatus } = require('../src/controllers/ProductControllers');
 
 let gravado; // o que iria para o banco
 beforeEach(() => {
@@ -40,6 +40,35 @@ test('edição: valores válidos são gravados (estoque pode ser negativo)', asy
     assert.equal((await chamar(updateSingleStockAndPrice, corpo)).status, 200);
     assert.deepEqual(gravado, corpo);
   }
+});
+
+test('ativar/desativar: grava só o active e filtra pela loja do token', async () => {
+  let filtroUsado;
+  Product.findOneAndUpdate = async (filtro, mudanca) => {
+    filtroUsado = filtro;
+    return (gravado = mudanca.$set);
+  };
+  for (const active of [false, true]) {
+    assert.equal((await chamar(updateProductStatus, { active }, { id: 'produto-1' })).status, 200);
+    assert.deepEqual(gravado, { active });
+    assert.deepEqual(filtroUsado, { _id: 'produto-1', storeId: ID });
+  }
+});
+
+test('ativar/desativar: só aceita true ou false, e produto de outra loja volta 404', async () => {
+  for (const corpo of [undefined, {}, { active: 'false' }, { active: 0 }, { active: null }]) {
+    assert.equal((await chamar(updateProductStatus, corpo)).status, 400);
+    assert.equal(gravado, null);
+  }
+  Product.findOneAndUpdate = async () => null;
+  assert.equal((await chamar(updateProductStatus, { active: false })).status, 404);
+});
+
+test('carga: não reativa produto desativado', async () => {
+  await chamar(createProduct, [produto()]);
+  const { $set, $setOnInsert } = gravado[0].updateOne.update;
+  assert.ok(!('active' in $set));
+  assert.equal($setOnInsert.active, true); // vale só para produto novo
 });
 
 test('carga: grava o item bom e devolve o rejeitado com o motivo', async () => {

@@ -423,6 +423,17 @@ Atualiza a foto de um produto específico da loja autenticada.
 }
 ```
 
+#### PATCH /products/:id/active
+Ativa ou desativa um produto da loja autenticada. O `id` é o `_id` do produto. Produto inativo some da vitrine e é recusado em pedidos novos; a carga do executável não o reativa.
+
+```json
+{
+  "active": false
+}
+```
+
+`active` precisa ser `true` ou `false` (sem aspas); senão, a resposta é 400. Produto de outra loja ou inexistente volta 404.
+
 #### PATCH /:id/update-stock-price
 Atualiza individualmente custo, preço de venda e/ou estoque de um produto da loja autenticada.
 
