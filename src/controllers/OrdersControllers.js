@@ -9,6 +9,12 @@ const { calcularTaxaEntrega } = require('../utils/entrega');
 
 const LIMITE_OBSERVACAO = 300;
 const FORMAS_PAGAMENTO = Order.schema.path('PaymentMethod').enumValues;
+// Troca os ids dos entregadores pelo nome e comissão
+const POPULAR_ENTREGADORES = [
+    { path: 'motoboyId', select: 'name commission active' },
+    { path: 'motoboyOriginalId', select: 'name' }
+];
+
 // Status de origem permitidos para cada novo status
 const TRANSICOES_STATUS = {
     ENTREGUE: ['EM ROTA'],
@@ -249,11 +255,8 @@ exports.getOrdersByStore = async (req, res) => {
             page,
             limit,
             sort: { _id: -1 },
-            select: 'numeroPedido status subtotal taxaEntrega total trocoPara observacao createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId',
-            populate: {
-                path: 'motoboyId',
-                select: 'name commission active'
-            },
+            select: 'numeroPedido status subtotal taxaEntrega total trocoPara observacao createdAt client.nome client.telefone client.endereco client.numero client.bairro client.cidade client.estado client.cep items.idProduto items.descricao items.quantidade items.precoVenda PaymentMethod data motoboyId motoboyOriginalId',
+            populate: POPULAR_ENTREGADORES,
             lean: true
         };
 
@@ -268,6 +271,8 @@ exports.getOrdersByStore = async (req, res) => {
     }
 };
 
+// Vincula o entregador (PENDENTE vira EM ROTA) ou troca por outro, mesmo depois de ENTREGUE.
+// Na troca, o status não muda e o primeiro entregador fica guardado em motoboyOriginalId
 exports.assignMotoBoyToOrder = async (req, res) => {
     try {
         const { id: storeId } = req.user;
@@ -284,29 +289,44 @@ exports.assignMotoBoyToOrder = async (req, res) => {
                 message: 'Motoboy não encontrado ou inativo para esta loja.'
             });
         }
+
+        const pedido = await Order.findOne({ _id: orderId, storeId })
+            .select('status motoboyId motoboyOriginalId')
+            .lean();
+        if (!pedido) {
+            return res.status(404).json({ message: 'Pedido não encontrado.' });
+        }
+        if (pedido.status === 'CANCELADO') {
+            return res.status(409).json({ message: 'Não é possível mudar o entregador de um pedido cancelado.' });
+        }
+
+        const novoId = String(motoboy._id);
+        const mudancas = { motoboyId: motoboy._id };
+        const ehTroca = pedido.status !== 'PENDENTE';
+        if (ehTroca) {
+            if (String(pedido.motoboyId) === novoId) {
+                return res.status(400).json({ message: 'Este já é o entregador do pedido.' });
+            }
+            // Se voltou para o primeiro entregador, não há mais troca para mostrar
+            const originalId = pedido.motoboyOriginalId || pedido.motoboyId;
+            mudancas.motoboyOriginalId = String(originalId) === novoId ? null : originalId;
+        } else {
+            mudancas.status = 'EM ROTA';
+        }
+
+        // Só grava se ninguém mudou o pedido desde a leitura acima
         const updatedOrder = await Order.findOneAndUpdate(
-            {
-                _id: orderId,
-                storeId,
-                status: 'PENDENTE'
-            },
-            {
-                $set: {
-                    motoboyId: motoboy._id,
-                    status: 'EM ROTA'
-                }
-            },
+            { _id: orderId, storeId, status: pedido.status, motoboyId: pedido.motoboyId ?? null },
+            { $set: mudancas },
             { new: true }
-        ).populate('motoboyId', 'name commission active');
+        ).populate(POPULAR_ENTREGADORES);
 
         if (!updatedOrder) {
-            return res.status(404).json({
-                message: 'Pedido não encontrado ou não está elegível para despacho (status deve ser PENDENTE).'
-            });
+            return res.status(409).json({ message: 'O pedido acabou de ser alterado. Atualize a página e tente de novo.' });
         }
 
         return res.status(200).json({
-            message: 'Motoboy vinculado ao pedido com sucesso!',
+            message: ehTroca ? 'Entregador trocado!' : 'Entregador vinculado ao pedido!',
             order: updatedOrder
         });
 

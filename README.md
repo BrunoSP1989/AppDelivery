@@ -527,6 +527,8 @@ Os status disponíveis são `PENDENTE`, `EM ROTA`, `ENTREGUE` e `CANCELADO`. O l
 #### PATCH /orders/:orderId/motoboy
 Vincula um motoboy ativo ao pedido e altera automaticamente o status de `PENDENTE` para `EM ROTA`.
 
+Se o pedido já está `EM ROTA` ou `ENTREGUE`, troca o entregador sem mudar o status. O primeiro fica guardado em `motoboyOriginalId` (volta a `null` se a loja escolher de novo o primeiro), e a comissão passa a contar para o entregador atual. Pedido `CANCELADO` responde 409, e escolher o entregador que já está no pedido responde 400.
+
 ```json
 {
   "motoboyId": "64b8..."
@@ -706,6 +708,7 @@ Campos:
 - status
 - data
 - motoboyId
+- motoboyOriginalId (só quando houve troca)
 - createdAt
 - updatedAt
 

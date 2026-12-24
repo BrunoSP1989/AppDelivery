@@ -55,6 +55,12 @@ const OrderSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    // Primeiro entregador, guardado quando a loja troca. null = nunca houve troca
+    motoboyOriginalId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MotoBoys',
+      default: null
+    },
     // total = subtotal + taxaEntrega
     subtotal: { type: Number, default: 0 },
     taxaEntrega: { type: Number, default: 0 },

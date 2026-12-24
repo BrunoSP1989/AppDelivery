@@ -2,6 +2,7 @@ const { test, beforeEach } = require('node:test');
 const assert = require('node:assert');
 const { ID, chamar } = require('./apoio');
 const Store = require('../src/models/Stores');
+const Order = require('../src/models/Orders');
 const Admin = require('../src/models/Admin');
 const MotoBoys = require('../src/models/MotoBoys');
 const lojas = require('../src/controllers/StoreControllers');
@@ -107,4 +108,39 @@ test('falha do banco volta 500 e aparece no log', async (t) => {
   assert.equal((await chamar(lojas.updateStatusStore, { active: true })).status, 500);
   assert.equal((await chamar(registerAdmin, { email: 'a@a.com', password: 'b' })).status, 500);
   assert.equal(log.mock.callCount(), 4);
+});
+
+test('entregador do pedido: vincula, troca até depois de entregue e guarda o primeiro', async () => {
+  const [bruno, rafael, caio] = ['1', '2', '3'].map((n) => ID.slice(0, -1) + n);
+  let noBanco;
+  MotoBoys.findOne = ({ _id }) => ({ lean: async () => ({ _id }) });
+  Order.findOne = () => ({ select: () => ({ lean: async () => noBanco }) });
+  Order.findOneAndUpdate = (filtro, mudanca) => {
+    assert.equal(filtro.storeId, ID); // só pedidos da própria loja
+    noBanco = { ...noBanco, ...mudanca.$set };
+    return { populate: async () => noBanco };
+  };
+  const escolher = async (motoboyId) => (await chamar(pedidos.assignMotoBoyToOrder, { motoboyId })).status;
+
+  noBanco = { status: 'PENDENTE', motoboyId: null, motoboyOriginalId: null };
+  assert.equal(await escolher(bruno), 200);
+  assert.deepEqual(noBanco, { status: 'EM ROTA', motoboyId: bruno, motoboyOriginalId: null });
+
+  noBanco.status = 'ENTREGUE';
+  assert.equal(await escolher(rafael), 200);
+  assert.deepEqual(noBanco, { status: 'ENTREGUE', motoboyId: rafael, motoboyOriginalId: bruno });
+  assert.equal(await escolher(rafael), 400); // já é o atual
+
+  // Segunda troca: o original continua sendo o primeiro
+  assert.equal(await escolher(caio), 200);
+  assert.equal(noBanco.motoboyOriginalId, bruno);
+
+  // Voltou para o primeiro: não há mais troca
+  assert.equal(await escolher(bruno), 200);
+  assert.deepEqual(noBanco, { status: 'ENTREGUE', motoboyId: bruno, motoboyOriginalId: null });
+
+  noBanco.status = 'CANCELADO';
+  assert.equal(await escolher(rafael), 409);
+  noBanco = null;
+  assert.equal(await escolher(rafael), 404);
 });
