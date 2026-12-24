@@ -370,11 +370,23 @@ Resposta resumida:
   "resumo": {
     "totalRecebido": 2,
     "inseridos": 1,
-    "atualizados": 1,
-    "inalterados": 0
-  }
+    "atualizados": 0,
+    "inalterados": 0,
+    "rejeitados": 1
+  },
+  "itensRejeitados": [
+    {
+      "idProduto": "P002",
+      "motivo": "Preço de venda inválido: deve ser maior que zero."
+    }
+  ]
 }
 ```
+
+- Um item inválido não trava o lote: fica de fora e volta em `itensRejeitados`. Se ele já existia, mantém os dados antigos.
+- É rejeitado o item sem `idProduto`, com `precoVenda` que não seja maior que zero, com `precoCusto` negativo ou não numérico, ou com `estoque` não numérico (estoque negativo é aceito).
+- `precoCusto` e `estoque` não enviados valem 0.
+- Se todos os itens forem rejeitados, a resposta continua 200, com 0 gravados. Corpo que não é array, ou array vazio, volta 400.
 
 #### GET /:slug/products
 Rota pública usada pela vitrine. Retorna os produtos ativos de uma loja por slug, com paginação e busca opcional por descrição.
@@ -422,6 +434,8 @@ Body (todos os campos são opcionais, mas ao menos um deve ser informado):
 }
 ```
 
+`precoVenda` deve ser maior que zero, `precoCusto` zero ou maior, e `estoque` um número (pode ser negativo). Se algum campo for inválido, a resposta é 400 e nada é gravado.
+
 ---
 
 ### 4. Pedidos
@@ -458,6 +472,7 @@ Body:
 
 - `trocoPara` (opcional, só para `DINHEIRO`): valor que o cliente vai entregar; deve ser maior ou igual ao total.
 - `observacao` (opcional): até 300 caracteres.
+- Produto com preço de venda zero, negativo ou inválido é recusado com 400, sem alterar o estoque.
 
 > Ao criar o pedido, o sistema valida a existência dos produtos, recalcula o valor total (itens + taxa de entrega da loja), reduz o estoque e cria o registro do pedido com um número sequencial por loja (`numeroPedido`).
 

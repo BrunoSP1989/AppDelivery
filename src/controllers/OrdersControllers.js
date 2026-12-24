@@ -87,7 +87,7 @@ exports.createPublicOrder = async (req, res) => {
                 });
             }
             const precoUnit = Number(produto.precoVenda);
-            if (produto.precoVenda === undefined || produto.precoVenda === null || isNaN(precoUnit)) {
+            if (produto.precoVenda === undefined || produto.precoVenda === null || isNaN(precoUnit) || precoUnit <= 0) {
                 return res.status(400).json({
                     message: `O produto ID ${idString} (${produto.descricao}) não possui um preço de venda válido cadastrado.`
                 });

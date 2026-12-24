@@ -1,9 +1,35 @@
 const Stores = require('../models/Stores');
 const Product = require('../models/Products');
 
-const roundToTwoDecimals = (valor) => {
-  const num = Number(valor);
-  return isNaN(num) ? 0 : Math.round(num * 100) / 100;
+// Devolve o número arredondado, ou null se o valor for inválido.
+// Confere o tipo antes: Number(null) e Number('') dariam 0
+const lerNumero = (valor) => {
+  const tipoAceito = typeof valor === 'number' || (typeof valor === 'string' && valor.trim() !== '');
+  if (!tipoAceito) return null;
+  const num = Math.round(Number(valor) * 100) / 100;
+  return Number.isFinite(num) ? num : null;
+};
+
+// Confere um item da carga: devolve os números prontos ou o motivo da recusa
+const validarItemCarga = (item) => {
+  const id = item?.idProduto;
+  if (typeof id !== 'number' && (typeof id !== 'string' || !id.trim())) {
+    return { motivo: 'ID do produto ausente ou inválido.' };
+  }
+  const precoVenda = lerNumero(item.precoVenda);
+  if (precoVenda === null || precoVenda <= 0) {
+    return { motivo: 'Preço de venda inválido: deve ser maior que zero.' };
+  }
+  // Custo e estoque não enviados valem 0
+  const precoCusto = lerNumero(item.precoCusto ?? 0);
+  if (precoCusto === null || precoCusto < 0) {
+    return { motivo: 'Preço de custo inválido.' };
+  }
+  const estoque = lerNumero(item.estoque ?? 0);
+  if (estoque === null) {
+    return { motivo: 'Estoque inválido.' };
+  }
+  return { precoVenda, precoCusto, estoque };
 };
 
 const LIMITE_BUSCA = 100;
@@ -28,10 +54,18 @@ exports.createProduct = async (req, res) => {
       });
     }
 
-    const operations = productsArray.map((item) => {
-      const { idProduto, descricao, precoCusto, precoVenda, estoque, unidade, fotoUrl } = item;
+    // Item inválido fica de fora e volta no resumo; não trava o resto do lote
+    const operations = [];
+    const itensRejeitados = [];
+    for (const item of productsArray) {
+      const { motivo, precoVenda, precoCusto, estoque } = validarItemCarga(item);
+      if (motivo) {
+        itensRejeitados.push({ idProduto: item?.idProduto ?? null, motivo });
+        continue;
+      }
+      const { idProduto, descricao, unidade, fotoUrl } = item;
 
-      return {
+      operations.push({
         updateOne: {
 
           filter: {
@@ -42,9 +76,9 @@ exports.createProduct = async (req, res) => {
           update: {
             $set: {
               descricao,
-              precoCusto: roundToTwoDecimals(precoCusto),
-              precoVenda: roundToTwoDecimals(precoVenda),
-              estoque: roundToTwoDecimals(estoque),
+              precoCusto,
+              precoVenda,
+              estoque,
               unidade,
             },
 
@@ -55,10 +89,13 @@ exports.createProduct = async (req, res) => {
           },
           upsert: true,
         },
-      };
-    });
+      });
+    }
 
-    const result = await Product.bulkWrite(operations, { ordered: false });
+    // Todos rejeitados: responde 200 mesmo assim, para o executável seguir para o próximo lote
+    const result = operations.length > 0
+      ? await Product.bulkWrite(operations, { ordered: false })
+      : { upsertedCount: 0, modifiedCount: 0, matchedCount: 0 };
 
     return res.status(200).json({
       message: 'Lote de produtos processado com sucesso.',
@@ -67,7 +104,9 @@ exports.createProduct = async (req, res) => {
         inseridos: result.upsertedCount,
         atualizados: result.modifiedCount,
         inalterados: result.matchedCount - result.modifiedCount,
+        rejeitados: itensRejeitados.length,
       },
+      itensRejeitados,
     });
 
   } catch (error) {
@@ -211,16 +250,35 @@ exports.updateSingleStockAndPrice = async (req, res) => {
   try {
     const { id: storeId } = req.user;
     const { id } = req.params;
-    const { precoCusto, precoVenda, estoque } = req.body;
+    const { precoCusto, precoVenda, estoque } = req.body || {};
 
     if (!id) {
       return res.status(400).json({ message: 'ID do produto é obrigatório.' });
     }
 
     const updateFields = {};
-    if (precoCusto !== undefined) updateFields.precoCusto = roundToTwoDecimals(precoCusto);
-    if (precoVenda !== undefined) updateFields.precoVenda = roundToTwoDecimals(precoVenda);
-    if (estoque !== undefined) updateFields.estoque = roundToTwoDecimals(estoque);
+    if (precoCusto !== undefined) {
+      const custo = lerNumero(precoCusto);
+      if (custo === null || custo < 0) {
+        return res.status(400).json({ message: 'Informe um preço de custo válido (0 ou maior).' });
+      }
+      updateFields.precoCusto = custo;
+    }
+    if (precoVenda !== undefined) {
+      const venda = lerNumero(precoVenda);
+      if (venda === null || venda <= 0) {
+        return res.status(400).json({ message: 'Informe um preço de venda válido, maior que zero.' });
+      }
+      updateFields.precoVenda = venda;
+    }
+    if (estoque !== undefined) {
+      // Estoque pode ficar negativo (decisão de negócio)
+      const quantidade = lerNumero(estoque);
+      if (quantidade === null) {
+        return res.status(400).json({ message: 'Informe um estoque válido.' });
+      }
+      updateFields.estoque = quantidade;
+    }
 
     if (Object.keys(updateFields).length === 0) {
       return res.status(400).json({
