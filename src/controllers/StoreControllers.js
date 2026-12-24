@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const Store = require('../models/Stores');
 const RefreshToken = require('../models/RefreshToken');
+const { normalizarCnpj, cnpjValido } = require('../utils/cnpj');
 
 exports.registerStore = async (req, res) => {
   try {
@@ -19,7 +20,7 @@ exports.registerStore = async (req, res) => {
     // Valores tratados: usados na validação, na busca e na gravação
     const dados = {
       email: email.trim().toLowerCase(),
-      cnpj: cnpj.trim(),
+      cnpj: normalizarCnpj(cnpj),
       idCliente: idCliente.trim(),
       fantasia: fantasia.trim(),
       address: address.trim(),
@@ -27,6 +28,9 @@ exports.registerStore = async (req, res) => {
     };
     if (!password || Object.values(dados).some((valor) => !valor)) {
       return res.status(400).json({ message: 'E-mail, senha, CNPJ, ID do cliente, fantasia, endereço e slug são obrigatórios.' });
+    }
+    if (!cnpjValido(dados.cnpj)) {
+      return res.status(400).json({ message: 'CNPJ inválido: informe os 14 caracteres, com ou sem pontuação.' });
     }
     if (password.length < 6) {
       return res.status(400).json({ message: 'A senha deve ter pelo menos 6 caracteres.' });

@@ -196,7 +196,7 @@ Resposta:
 Além do objeto `store`, o login grava `access_token` e `refresh_token` como cookies HTTP-only.
 
 #### POST /login-cnpj
-Autentica a loja utilizando CNPJ e senha.
+Autentica a loja utilizando CNPJ e senha. O CNPJ pode vir com ou sem pontuação.
 
 ```json
 {
@@ -264,6 +264,8 @@ Body:
   "role": "manager"
 }
 ```
+
+O `cnpj` pode vir com ou sem pontuação e é gravado sem ela, com as letras em maiúsculas. Precisa ter 14 caracteres (12 letras ou números + 2 números); senão, a resposta é 400. Os dígitos verificadores não são conferidos.
 
 A resposta retorna o identificador da loja, dados principais e uma senha temporária gerada para uso de sincronização.
 

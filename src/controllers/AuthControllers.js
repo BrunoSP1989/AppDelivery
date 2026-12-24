@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const Stores = require('../models/Stores');
 const Admin = require('../models/Admin');
 const refreshtoken = require('../models/RefreshToken');
+const { normalizarCnpj } = require('../utils/cnpj');
 require('dotenv').config();
 
 const JWT_SECRET = process.env.JWT_SECRET
@@ -189,7 +190,7 @@ exports.loginWithCnpj = async (req, res) => {
             return res.status(400).json({ message: 'CNPJ e senha são obrigatórios' });
         }
 
-        const store = await Stores.findOne({ cnpj: cnpj.trim() });
+        const store = await Stores.findOne({ cnpj: normalizarCnpj(cnpj) });
         if (!store) {
             return res.status(401).json({ message: 'CNPJ ou senha inválidos' });
         }
