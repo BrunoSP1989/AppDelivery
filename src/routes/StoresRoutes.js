@@ -16,6 +16,8 @@ router.patch('/store/status', authMiddleware, StoreController.updateStatusStore)
 router.patch('/store/delivery-fee', authMiddleware, StoreController.updateDeliveryFee);
 // Define o WhatsApp
 router.patch('/store/whatsapp', authMiddleware, StoreController.updateWhatsapp);
+// Define a mensagem da vitrine
+router.patch('/store/message', authMiddleware, StoreController.updateMessage);
 // Grava a logo
 router.patch('/store/logo', authMiddleware, StoreController.updateStoreLogo);
 

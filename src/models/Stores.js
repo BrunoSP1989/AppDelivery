@@ -60,6 +60,12 @@ const storeSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  // Mensagem do lojista, mostrada na vitrine. Vazia = não aparece
+  mensagem: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   logoStoreUrl: {
     type: String,
     default: null

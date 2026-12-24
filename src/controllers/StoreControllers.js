@@ -4,6 +4,8 @@ const Store = require('../models/Stores');
 const RefreshToken = require('../models/RefreshToken');
 const { normalizarCnpj, cnpjValido } = require('../utils/cnpj');
 
+const LIMITE_MENSAGEM = 300;
+
 exports.registerStore = async (req, res) => {
   try {
     const { email, cnpj, idCliente, fantasia, address, password, slug, abertura, fechamento } = req.body || {};
@@ -119,7 +121,8 @@ exports.getStoreBySlug = async (req, res) => {
         slug: store.slug,
         taxaEntrega: store.taxaEntrega || 0,
         whatsapp: store.whatsapp || null,
-        logoStoreUrl: store.logoStoreUrl || null
+        logoStoreUrl: store.logoStoreUrl || null,
+        mensagem: store.mensagem || ''
       }
     });
   } catch (error) {
@@ -282,6 +285,39 @@ exports.updateWhatsapp = async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar WhatsApp da loja:', error);
     return res.status(500).json({ message: 'Erro interno ao atualizar o WhatsApp da loja.' });
+  }
+};
+
+// Mensagem da vitrine. Vazia remove
+exports.updateMessage = async (req, res) => {
+  try {
+    const { id: storeId } = req.user;
+    const { mensagem } = req.body || {};
+
+    if (typeof mensagem !== 'string') {
+      return res.status(400).json({ message: 'Informe a mensagem em texto. Envie vazia para remover.' });
+    }
+    const texto = mensagem.trim();
+    if (texto.length > LIMITE_MENSAGEM) {
+      return res.status(400).json({ message: `A mensagem pode ter no máximo ${LIMITE_MENSAGEM} caracteres.` });
+    }
+
+    const updatedStore = await Store.findByIdAndUpdate(
+      storeId,
+      { $set: { mensagem: texto } },
+      { new: true }
+    );
+    if (!updatedStore) {
+      return res.status(404).json({ message: 'Loja não encontrada.' });
+    }
+
+    return res.status(200).json({
+      message: texto ? 'Mensagem da vitrine atualizada!' : 'Mensagem da vitrine removida.',
+      store: { id: updatedStore._id, mensagem: updatedStore.mensagem }
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar a mensagem da loja:', error);
+    return res.status(500).json({ message: 'Erro interno ao atualizar a mensagem da loja.' });
   }
 };
 

@@ -309,6 +309,15 @@ Define o WhatsApp de contato da loja autenticada, mostrado ao cliente depois que
 }
 ```
 
+#### PATCH /store/message
+Define a mensagem que o lojista mostra no topo da vitrine. Até 300 caracteres, só texto (as quebras de linha são mantidas). Envie `""` para remover. A mensagem é pública: volta no campo `mensagem` de `GET /store/:slug`.
+
+```json
+{
+  "mensagem": "Hoje a entrega é grátis no Centro!"
+}
+```
+
 #### PATCH /store/logo
 Grava o link da logo da loja autenticada. Use a `fileUrl` retornada por `POST /upload/presigned-url-logo`, depois que a imagem já tiver sido enviada ao S3.
 
@@ -652,6 +661,7 @@ Campos:
 - logoStoreUrl
 - taxaEntrega
 - whatsapp
+- mensagem
 - role
 
 ### Product
